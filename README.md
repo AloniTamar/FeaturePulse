@@ -1,141 +1,40 @@
+<div align="center">
+
 # FeaturePulse
 
-> Automatically detect unused UI elements in Android apps. Zero instrumentation. One line of code.
+**Automatically detect unused UI elements in Android apps — zero instrumentation, zero manual tagging.**
 
-FeaturePulse is an Android SDK that intercepts touch events at the window level, fingerprints every interactive UI element, and tracks whether users actually interact with it. Features nobody touches are classified as **DEAD** — giving developers a clear list of what to remove.
+![Platform](https://img.shields.io/badge/platform-Android%205.0%2B-green)
+![Min SDK](https://img.shields.io/badge/Min%20SDK-API%2021-blue)
+![Backend](https://img.shields.io/badge/backend-Node.js-brightgreen)
+![University](https://img.shields.io/badge/Cellular%20Seminar-Year%20C-purple)
 
----
+</div>
 
-## Components
-
-| Component | Tech | Description |
-|-----------|------|-------------|
-| `sdk/` | Kotlin, OkHttp, WorkManager | Android library — auto-detects and tracks UI elements |
-| `server/` | Node.js, Express, Prisma, PostgreSQL | API server — receives events, classifies features, serves the portal |
-| `portal/` | React 18, TypeScript, Tailwind, Vite | Web dashboard — view feature health, trends, transitions |
-| `demo-app/` | Android (Kotlin) | Sample app demonstrating SDK integration |
+FeaturePulse is an Android SDK that intercepts touch events at the window level, fingerprints every interactive UI element, and tracks whether users actually interact with it. Features nobody touches are automatically classified as **DEAD** — giving developers a clear, data-driven kill list with no manual tagging required.
 
 ---
 
-## How It Works
+## Features
 
-1. **SDK** wraps `Window.Callback` using the Proxy pattern — no code changes needed in the host app
-2. Every touch is fingerprinted: `SHA256(screenName + resourceName)`
-3. Events are buffered locally (circular buffer, max 500) and flushed every 30 min via WorkManager
-4. The **backend** aggregates raw events into daily stats (`DailyAggregate`, `AppDailyStats`, `WeeklyAggregate`) and runs a nightly classification job at 02:00 UTC
-5. Classification state machine: `THRIVING → DECLINING → DORMANT → DEAD`
-6. The **portal** shows per-app dashboards, feature lists, trend charts, state transition history, and an **Analytics** page with screen health, DAU trends, feature reach, and AI-generated insights
-
----
-
-## Running Locally
-
-**Prerequisites:** Node.js 18+, PostgreSQL, Android Studio (for SDK/demo-app)
-
-### Server
-
-```bash
-cd server
-cp .env.example .env   # fill in DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
-                       # optionally add OPENROUTER_API_KEY for AI Insights
-npx prisma migrate deploy
-npm run dev             # runs on :3000
-```
-
-### Portal
-
-```bash
-cd portal
-npm install
-npm run dev             # runs on :5173
-```
-
-### Seed demo data
-
-```bash
-cd server
-npm run seed -- your@email.com   # adds ShopMate Pro + FitTrack with 60 days of data
-```
+- **Zero instrumentation** — wraps `Window.Callback` via the Proxy pattern; no changes to Activities, Fragments, or XML layouts
+- **Automatic fingerprinting** — identifies every UI element by `SHA256(screenName + resourceId)`, with a hierarchy-path fallback for dynamic views with no resource ID
+- **State machine classification** — features progress through `THRIVING → DECLINING → DORMANT → DEAD` based on real interaction data; runs nightly at 02:00 UTC
+- **Efficient event pipeline** — events buffer in a circular buffer (max 500), flushed every 30 min via WorkManager; persisted to SharedPreferences on `onTrimMemory()` so no events are lost to process death
+- **AI-powered insights** — optional per-app health summaries and action bullets via Gemma (OpenRouter), available in nightly pre-computed or on-demand mode
+- **Configurable thresholds** — DORMANT and DEAD day-count thresholds are adjustable per app from the portal Settings page
+- **Multi-app support** — one account, multiple apps; each with its own API key, dashboard, and analytics
+- **Privacy-safe** — no PII collected; events contain only element fingerprints and anonymous session IDs
 
 ---
 
-## SDK Integration (Android)
+## Screenshots & Video
 
-**Step 1: Add dependency**
-
-```kotlin
-// build.gradle.kts
-implementation("com.github.featurepulse:sdk:1.0.0")
-```
-
-**Step 2: Add your credentials to AndroidManifest.xml** — no code changes needed
-
-```xml
-<application ...>
-    <meta-data
-        android:name="com.featurepulse.sdk.API_KEY"
-        android:value="fp_your_api_key" />
-    <meta-data
-        android:name="com.featurepulse.sdk.APP_ID"
-        android:value="your_app_id" />
-</application>
-```
-
-The SDK auto-initializes via a `ContentProvider` that reads these values before `Application.onCreate()` runs. No `init()` call required.
-
-The API key and App ID are shown in the portal under **Settings** for each app.
-
-> **Manual init (alternative):** If you prefer explicit control, skip the `<meta-data>` and call `FeaturePulse.init(this, PulseConfig.Builder().setApiKey("fp_...").setAppId("...").build())` in your `Application.onCreate()`.
+> 📸 *Screenshots and demo video coming soon.*
+>
+> - [ ] Portal dashboard screenshot
+> - [ ] Features list (DEAD features highlighted)
+> - [ ] Analytics page (DAU + screen stats + AI insights)
+> - [ ] Demo video: SDK integration walkthrough + portal tour
 
 ---
-
-## Classification States
-
-| State | Meaning |
-|-------|---------|
-| **THRIVING** | Healthy interaction rate |
-| **DECLINING** | Interaction rate falling below 2% for 7+ days |
-| **DORMANT** | Interaction rate below 1% for 14+ days |
-| **DEAD** | Zero interactions for 30+ days — safe to remove |
-
-Thresholds are configurable per app in the portal Settings page.
-
----
-
-## API Overview
-
-```
-POST   /api/v1/auth/register
-POST   /api/v1/auth/login
-PATCH  /api/v1/auth/me/password
-DELETE /api/v1/auth/me
-
-GET    /api/v1/apps
-POST   /api/v1/apps
-PATCH  /api/v1/apps/:appId
-DELETE /api/v1/apps/:appId
-
-GET    /api/v1/apps/:appId/dashboard
-GET    /api/v1/apps/:appId/features
-GET    /api/v1/apps/:appId/features/:id
-GET    /api/v1/apps/:appId/transitions
-GET    /api/v1/apps/:appId/export?format=csv|json
-GET    /api/v1/apps/:appId/dead
-GET    /api/v1/apps/:appId/analytics
-GET    /api/v1/apps/:appId/insights
-
-POST   /api/v1/events          (SDK endpoint)
-POST   /api/v1/cron            (trigger classification manually)
-```
-
----
-
-## Running Tests
-
-```bash
-cd server && npx jest --forceExit --runInBand
-```
-
----
-
-*University seminar project — Cellular Seminar, Year C Semester B*
