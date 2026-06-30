@@ -180,3 +180,117 @@ cd server && npx jest --forceExit --runInBand
 ```
 
 ---
+
+## Feature State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> THRIVING : Feature first discovered
+
+    THRIVING --> DECLINING : Interaction rate dropped >20% week-over-week
+    DECLINING --> DORMANT  : Rate below 1% for 14+ consecutive days
+    DORMANT   --> DEAD     : Zero interactions for 30+ consecutive days
+
+    DECLINING --> THRIVING : Rate recovers above 5%
+    DORMANT   --> THRIVING : Rate recovers above 5%
+    DEAD      --> THRIVING : Rate recovers above 5%
+```
+
+> DORMANT and DEAD day-count thresholds are configurable per app in **Settings → Classification Thresholds**.
+
+---
+
+## Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    User ||--o{ App : owns
+    App ||--o{ Feature : has
+    App ||--o{ RawEvent : receives
+    App ||--o{ DailyAggregate : tracks
+    App ||--o{ AppDailyStats : tracks
+    App ||--|| AppInsight : generates
+    Feature ||--o{ DailyAggregate : aggregates_into
+    Feature ||--o{ WeeklyAggregate : summarizes_into
+    Feature ||--o{ StateTransition : logs
+
+    User {
+        string id PK
+        string email
+        string passwordHash
+        datetime createdAt
+    }
+    App {
+        string id PK
+        string userId FK
+        string name
+        string packageName
+        string apiKey
+        int dormantThresholdDays
+        int deadThresholdDays
+        int eventRetentionDays
+        boolean aiInsightsEnabled
+        string aiInsightsMode
+    }
+    Feature {
+        string id PK
+        string appId FK
+        string elementType
+        string resourceName
+        string screenName
+        string hierarchyPath
+        string state
+        boolean isIgnored
+        datetime firstSeen
+        datetime lastInteraction
+    }
+    RawEvent {
+        string id PK
+        string featureId
+        string appId FK
+        string eventType
+        datetime timestamp
+        string sessionId
+        string deviceId
+    }
+    DailyAggregate {
+        string featureId PK-FK
+        string appId FK
+        date date PK
+        int impressions
+        int interactions
+        int uniqueUsers
+        float interactionRate
+    }
+    WeeklyAggregate {
+        string featureId PK-FK
+        datetime weekStart PK
+        float avgInteractionRate
+        int totalInteractions
+        int totalImpressions
+        int uniqueUsers
+    }
+    AppDailyStats {
+        string appId PK-FK
+        date date PK
+        int dailyActiveUsers
+        int totalImpressions
+        int totalInteractions
+    }
+    StateTransition {
+        int id PK
+        string featureId FK
+        string oldState
+        string newState
+        datetime changedAt
+        string reason
+    }
+    AppInsight {
+        string appId PK-FK
+        string summary
+        json bullets
+        datetime generatedAt
+    }
+```
+
+---
