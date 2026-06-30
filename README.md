@@ -333,3 +333,117 @@ Classifying an app with 10,000 features costs the same as classifying one with 1
 In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored in PostgreSQL. Portal loads are instant — no OpenRouter call at request time. In `on_demand` mode, the insight is generated fresh on each Analytics page visit (higher latency, always current). The `AppInsight` table is a 1-to-1 with `App` — one row, overwritten each nightly run.
 
 ---
+
+## Get Started
+
+These steps connect your Android app to the **hosted FeaturePulse server** — no backend setup required.
+
+### 1. Create an account and app
+
+1. Go to the portal and register
+2. Click **Apps → New App**, enter your app name and package name (e.g. `com.example.myapp`)
+3. Copy your **API Key** (shown once, starts with `fp_`) and **App ID** — you'll need both below
+
+### 2. Add the SDK dependency
+
+In `settings.gradle.kts`:
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+    }
+}
+```
+
+In `app/build.gradle.kts`:
+```kotlin
+dependencies {
+    implementation("com.github.TamarAloni:FeaturePulse:sdk-v1.0.0")
+}
+```
+
+### 3. Add credentials to AndroidManifest.xml
+
+Inside the `<application>` tag — no Application subclass or `init()` call needed:
+```xml
+<application ...>
+    <meta-data
+        android:name="com.featurepulse.sdk.API_KEY"
+        android:value="fp_your_api_key_here" />
+    <meta-data
+        android:name="com.featurepulse.sdk.APP_ID"
+        android:value="your_app_id_here" />
+</application>
+```
+
+### 4. Verify
+
+Enable debug logging in a debug build:
+```kotlin
+FeaturePulse.setDebugMode(true)
+```
+
+Expected Logcat output:
+```
+[FeaturePulse] Initialized with appId: your_app_id_here
+[FeaturePulse] Scanning MainActivity — found 14 interactive elements
+[FeaturePulse] Recorded TAP on btn_checkout (MainActivity)
+[FeaturePulse] Buffer at 3/500 — next sync in 28 min
+```
+
+> **ProGuard / R8:** Add these rules to `proguard-rules.pro`:
+> ```proguard
+> -keep class com.featurepulse.FeaturePulse { *; }
+> -keep class com.featurepulse.PulseConfig { *; }
+> -keep class com.featurepulse.PulseConfig$Builder { *; }
+> -keep class com.featurepulse.internal.model.** { *; }
+> ```
+
+---
+
+## How to Use
+
+### Create and manage apps
+
+Go to **Apps** to see all your apps. Click **New App** to add one. Each app gets its own API key and dashboard. The API key is shown once at creation — copy it before leaving the page. You can rotate it later from **Settings** if needed.
+
+### Read the Dashboard
+
+The Dashboard shows:
+- Feature counts by state (THRIVING / DECLINING / DORMANT / DEAD)
+- The 10 most recent state transitions
+- A daily interaction-rate trend chart
+
+Click **Run Cron Now** to trigger classification immediately without waiting for the 02:00 UTC run.
+
+### Work with the Features list
+
+The Features page lists every discovered UI element with its current state, interaction rate, and last-seen date. Use the state filter to focus on DEAD or DECLINING features. Click any feature to see its full state-change timeline.
+
+Mark a feature as **Ignored** to exclude it from future classification — useful for system UI or intentionally low-traffic elements. Export the full list as CSV or JSON from the toolbar.
+
+### Analytics page
+
+Shows aggregated metrics across your app:
+- **DAU trend** — daily active users over the last 30 days
+- **Per-screen stats** — impressions and interaction rate grouped by screen name
+- **Declining features** — early warnings before they go DORMANT
+- **Feature reach** — what % of DAU interacted with each feature
+
+### AI Insights
+
+If AI Insights is enabled for your app, the Analytics page shows a natural-language health summary and action bullets. Enable it in **Settings → AI Insights**. Two modes:
+- **Nightly** — pre-computed during the cron run, instant load, no latency
+- **On-demand** — generated fresh on each page visit (always current, higher latency)
+
+### Settings
+
+Configure per-app:
+- **DORMANT threshold** — days of sub-1% interaction rate before DORMANT (default: 14)
+- **DEAD threshold** — days of zero interactions before DEAD (default: 30)
+- **Data retention** — how many days of raw events to keep (default: 7)
+- **AI Insights** — enable/disable and choose nightly vs. on-demand mode
+
+---
