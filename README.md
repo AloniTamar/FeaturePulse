@@ -38,3 +38,83 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 > - [ ] Demo video: SDK integration walkthrough + portal tour
 
 ---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph SDK ["Android SDK"]
+        direction TB
+        CP["ContentProvider\n(auto-init before Application.onCreate)"]
+        PROXY["Window.Callback Proxy\n(touch interception)"]
+        FP["SHA256 Fingerprinting\n(screenName + resourceId)"]
+        BUF["Circular Buffer\nmax 500 events"]
+        WM["WorkManager\n30-min periodic flush"]
+        CP --> PROXY --> FP --> BUF --> WM
+    end
+
+    subgraph BACKEND ["Backend · Node.js / Express"]
+        direction TB
+        ROUTER["Express Router\n+ Zod Validation"]
+        SVC["Service Layer"]
+        PRISMA["Prisma ORM"]
+        CRON["Nightly Cron · 02:00 UTC\n(aggregate → classify → TTL)"]
+        ROUTER --> SVC --> PRISMA
+        CRON --> SVC
+    end
+
+    subgraph DB ["PostgreSQL"]
+        direction TB
+        RAW["RawEvent\n7-day TTL"]
+        AGG["DailyAggregate\nWeeklyAggregate"]
+        STATE["Feature · StateTransition"]
+    end
+
+    subgraph PORTAL ["Web Portal · React 18 + Vite"]
+        DASH["Dashboard"]
+        FEAT["Features"]
+        ANA["Analytics + AI Insights"]
+    end
+
+    WM -->|"POST /api/v1/events/batch\nHTTPS · API Key"| ROUTER
+    PORTAL -->|"REST · JWT\nHTTPS"| ROUTER
+    PRISMA --> DB
+```
+
+---
+
+## Event Flow
+
+```mermaid
+sequenceDiagram
+    participant App as Android App
+    participant SDK as FeaturePulse SDK
+    participant WM as WorkManager
+    participant API as Backend API
+    participant DB as PostgreSQL
+    participant Portal as Web Portal
+
+    App->>SDK: User taps UI element
+    SDK->>SDK: Intercept via Window.Callback proxy
+    SDK->>SDK: Fingerprint: SHA256(screenName + resourceId)
+    SDK->>SDK: Push to circular buffer
+
+    Note over SDK,WM: Every 30 minutes
+    WM->>API: POST /api/v1/events/batch (API Key)
+    API->>API: Zod schema validation
+    API->>DB: Insert RawEvents (batch)
+    API-->>WM: 202 Accepted
+
+    Note over API,DB: Nightly at 02:00 UTC
+    API->>DB: Aggregate RawEvents → DailyAggregate
+    API->>DB: Aggregate DailyAggregate → WeeklyAggregate
+    API->>DB: Classify all features (3 DB calls per app)
+    API->>DB: Write StateTransitions for changed features
+    API->>DB: Delete RawEvents older than 7 days
+
+    Portal->>API: GET /api/v1/apps/:appId/dashboard (JWT)
+    API->>DB: Query features + recent transitions
+    API-->>Portal: Feature health data
+```
+
+---
