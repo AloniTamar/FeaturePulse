@@ -726,14 +726,22 @@ Paginated state transition log.
 **Response `200`:**
 ```json
 {
-  "screenStats": [
-    { "screenName": "MainActivity", "impressions": 8400, "interactionRate": 0.12 }
+  "screenBreakdown": [
+    { "screenName": "MainActivity", "total": 22, "thriving": 18, "declining": 2, "dormant": 1, "dead": 1, "healthPct": 82 }
   ],
-  "decliningFeatures": [ "..." ],
-  "reachStats": [
-    { "featureId": "...", "resourceName": "btn_checkout", "reachPct": 0.34 }
+  "topDeclining": [
+    { "id": "...", "resourceName": "btn_share", "screenName": "MainActivity", "state": "DECLINING", "wowChangePct": 35, "lastInteraction": "2026-06-30T12:00:00Z" }
   ],
-  "dauTrend": [{ "date": "2026-06-29", "dau": 1240 }]
+  "rateHistogram": [
+    { "bucket": "0-10%", "count": 5 },
+    { "bucket": "10-30%", "count": 8 },
+    { "bucket": "30-60%", "count": 6 },
+    { "bucket": "60-100%", "count": 3 }
+  ],
+  "featureReach": [
+    { "featureId": "...", "resourceName": "btn_checkout", "screenName": "MainActivity", "reachPct": 34 }
+  ],
+  "dauTrend": [{ "date": "2026-06-29", "dailyActiveUsers": 1240 }]
 }
 ```
 
