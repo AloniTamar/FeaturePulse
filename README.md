@@ -810,3 +810,30 @@ Manually triggers the full nightly classification pipeline.
 **Errors:** `401` JWT required
 
 ---
+
+## DB Schema Explained
+
+### Why these tables?
+
+**`RawEvent`** is the raw signal — every tap captured by the SDK. It's short-lived (`eventRetentionDays`, default 7 days) because raw events are never used for classification directly; they exist only to feed the next aggregation run. Keeping them longer would grow the table unboundedly with no benefit.
+
+**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users interacted (uniqueUsers), and the resulting interaction rate. This is the first compression step. The classification job never touches `RawEvent` — it always reads from pre-computed aggregates.
+
+**`WeeklyAggregate`** rolls up the daily rows into 7-day windows with the key signal the state machine reads: `avgInteractionRate`. Computing this once per night rather than on every query makes feature list loads and classification runs both O(features) instead of O(events).
+
+**`AppDailyStats`** stores DAU separately from feature aggregates. Without it, computing "how many unique users were active today" would require scanning `RawEvent` grouped by `sessionId` — expensive and impossible after the TTL window closes. One row per app per day makes DAU queries instant and retains the metric indefinitely.
+
+**`StateTransition`** is an append-only audit log. When classification changes a feature's state, a `StateTransition` row is written rather than simply overwriting `Feature.state`. This preserves the full history — enabling the timeline view in the portal and making it possible to diagnose why a feature reached DEAD.
+
+**`AppInsight`** is a 1-to-1 with `App`. In `nightly` mode the AI summary is computed during the cron run (cost amortized at off-peak time) and stored here; the portal reads a cached row rather than making a real-time LLM call. In `on_demand` mode this table is bypassed.
+
+### Key design decisions
+
+- **Separation of raw events and aggregates:** A single running counter per feature would lose the time-series data needed for trend detection. Separate `DailyAggregate` rows preserve the temporal dimension while keeping the table small relative to raw events.
+- **Feature ID is a content hash:** `Feature.id` is `SHA256(screenName + resourceId)` — the fingerprint. This means the same button is always the same feature regardless of when it was first seen or which session reported it. No deduplication step needed at ingestion time.
+- **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row is created (if the SDK sends a batch before the discover call completes). Using a string fingerprint instead of a foreign key avoids a race condition at ingestion.
+- **Thresholds stored on `App`:** DORMANT and DEAD thresholds are per-app rather than global, because a settings screen and a checkout button should not share the same threshold. A settings screen that's tapped once a month may be healthy; a checkout button with the same rate is alarming.
+
+---
+
+*University seminar project — Cellular Seminar, Year C Semester B*
