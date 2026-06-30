@@ -296,59 +296,38 @@ stateDiagram-v2
 
 ### Android SDK
 
-The SDK initializes via a `ContentProvider` (`FeaturePulseInitProvider`) declared in the SDK's own `AndroidManifest.xml`. Android merges library manifests at build time, so the provider runs automatically before `Application.onCreate()` — the same pattern used by Firebase and WorkManager. It reads `API_KEY` and `APP_ID` from the host app's `<meta-data>` entries and calls `FeaturePulse.init()` with no host-app code changes required.
+Initializes via `ContentProvider` (`FeaturePulseInitProvider`) merged at build time — the same zero-code pattern as Firebase and WorkManager. Reads `API_KEY` and `APP_ID` from `<meta-data>` entries; no Application subclass needed.
 
-Touch interception uses the **Proxy pattern** on `Window.Callback`. When an Activity resumes, the SDK wraps its window callback; every `dispatchTouchEvent` is intercepted, the touched view is identified, and its fingerprint is computed as `SHA256(screenName + resourceName)` (falling back to `SHA256(screenName + viewClass + hierarchyPath)` for views without resource IDs).
+Touch interception wraps `Window.Callback` via the **Proxy pattern**. Every `dispatchTouchEvent` is fingerprinted as `SHA256(screenName + resourceName)`, falling back to `SHA256(screenName + viewClass + hierarchyPath)` for views without a resource ID.
 
-Events are stored in an in-memory **circular buffer** (max 500 entries). `WorkManager` schedules a periodic flush every 30 minutes. On `onTrimMemory()`, the buffer is serialized to SharedPreferences so no events are lost to process death.
+Events buffer in an in-memory **circular buffer** (max 500). WorkManager flushes every 30 min; `onTrimMemory()` persists to SharedPreferences so no events are lost to process death.
 
 ### Backend
 
-The server is Node.js with Express. Incoming requests pass through **Zod** schema validation before reaching the service layer. Data access is via **Prisma ORM** against PostgreSQL.
-
-The **aggregation pipeline** runs nightly at 02:00 UTC:
-1. Group `RawEvent` rows into `DailyAggregate` (impressions + interactions + uniqueUsers per feature per day)
-2. Roll up `DailyAggregate` rows into `WeeklyAggregate` (avg interaction rate per feature per week)
-3. Classify all features for an app using `WeeklyAggregate` — **3 DB calls for the entire app** regardless of feature count
-4. Write `StateTransition` rows for any features whose state changed
-5. Delete `RawEvent` rows older than 7 days (TTL enforcement)
+Node.js / Express with **Zod** validation and **Prisma ORM**. The nightly pipeline (02:00 UTC) rolls `RawEvent` → `DailyAggregate` → `WeeklyAggregate`, classifies all features in **3 DB calls per app**, writes `StateTransition` rows for changed features, and purges raw events older than 7 days.
 
 ### Web Portal
 
-React 18 with React Router v6. App context lives in the URL (`/apps/:appId/...`) — no app ID in localStorage. Auth is JWT. The landing page (`/`) and docs (`/docs`) are public; all other routes require a valid token.
+React 18, React Router v6. App context is URL-scoped (`/apps/:appId/...`). Auth is JWT; `/` and `/docs` are public.
 
-### Running Locally
+---
+
+## Running Locally
 
 **Prerequisites:** Node.js 18+, PostgreSQL 14+, Android Studio (SDK/demo-app only)
 
-#### Server
-
 ```bash
-cd server
-cp .env.example .env       # fill in DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
-                           # optionally add OPENROUTER_API_KEY for AI Insights
-npx prisma migrate deploy
-npm run dev                # http://localhost:3000
-```
+# Server
+cd server && cp .env.example .env   # DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
+npx prisma migrate deploy && npm run dev   # http://localhost:3000
 
-#### Portal
+# Portal
+cd portal && npm install && npm run dev    # http://localhost:5173
 
-```bash
-cd portal
-npm install
-npm run dev                # http://localhost:5173
-```
+# Seed demo data
+cd server && npm run seed -- your@email.com   # ShopMate Pro + FitTrack, 60 days
 
-#### Seed demo data
-
-```bash
-cd server
-npm run seed -- your@email.com   # creates ShopMate Pro + FitTrack with 60 days of data
-```
-
-#### Tests
-
-```bash
+# Tests
 cd server && npx jest --forceExit --runInBand
 ```
 
@@ -490,26 +469,24 @@ erDiagram
 
 ## DB Schema Explained
 
-### Why these tables?
+**`RawEvent`** — every tap from the SDK, kept for 7 days only. Exists solely to feed the nightly aggregation run; never used for classification directly.
 
-**`RawEvent`** is the raw signal — every tap captured by the SDK. It's short-lived (`eventRetentionDays`, default 7 days) because raw events are never used for classification directly; they exist only to feed the next aggregation run. Keeping them longer would grow the table unboundedly with no benefit.
+**`DailyAggregate`** — one row per feature per day (impressions, interactions, uniqueUsers, interactionRate). The classification job always reads from here, never from raw events.
 
-**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users interacted (uniqueUsers), and the resulting interaction rate. This is the first compression step. The classification job never touches `RawEvent` — it always reads from pre-computed aggregates.
+**`WeeklyAggregate`** — rolls up daily rows into 7-day windows. Gives the state machine its key signal (`avgInteractionRate`) at O(features) cost instead of O(events).
 
-**`WeeklyAggregate`** rolls up the daily rows into 7-day windows with the key signal the state machine reads: `avgInteractionRate`. Computing this once per night rather than on every query makes feature list loads and classification runs both O(features) instead of O(events).
+**`AppDailyStats`** — DAU stored separately so it's queryable after raw events expire. One row per app per day; makes DAU trend queries instant.
 
-**`AppDailyStats`** stores DAU separately from feature aggregates. Without it, computing "how many unique users were active today" would require scanning `RawEvent` grouped by `sessionId` — expensive and impossible after the TTL window closes. One row per app per day makes DAU queries instant and retains the metric indefinitely.
+**`StateTransition`** — append-only log written every time a feature's state changes. Powers the timeline view and lets you diagnose how a feature reached DEAD.
 
-**`StateTransition`** is an append-only audit log. When classification changes a feature's state, a `StateTransition` row is written rather than simply overwriting `Feature.state`. This preserves the full history — enabling the timeline view in the portal and making it possible to diagnose why a feature reached DEAD.
-
-**`AppInsight`** is a 1-to-1 with `App`. In `nightly` mode the AI summary is computed during the cron run (cost amortized at off-peak time) and stored here; the portal reads a cached row rather than making a real-time LLM call. In `on_demand` mode this table is bypassed.
+**`AppInsight`** — 1-to-1 with `App`. In `nightly` mode the AI summary is stored here at cron time so portal loads are instant; in `on_demand` mode this table is bypassed.
 
 ### Key design decisions
 
-- **Separation of raw events and aggregates:** A single running counter per feature would lose the time-series data needed for trend detection. Separate `DailyAggregate` rows preserve the temporal dimension while keeping the table small relative to raw events.
-- **Feature ID is a content hash:** `Feature.id` is `SHA256(screenName + resourceId)` — the fingerprint. This means the same button is always the same feature regardless of when it was first seen or which session reported it. No deduplication step needed at ingestion time.
-- **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row is created (if the SDK sends a batch before the discover call completes). Using a string fingerprint instead of a foreign key avoids a race condition at ingestion.
-- **Thresholds stored on `App`:** DORMANT and DEAD thresholds are per-app rather than global, because a settings screen and a checkout button should not share the same threshold. A settings screen that's tapped once a month may be healthy; a checkout button with the same rate is alarming.
+- **Feature ID is a content hash:** `SHA256(screenName + resourceId)` — the same button is always the same feature, no deduplication needed at ingestion.
+- **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row exists; a string fingerprint instead of a FK avoids a race condition.
+- **Raw events vs. aggregates:** Separate daily/weekly aggregate tables preserve the time-series dimension for trend detection without retaining unbounded raw data.
+- **Per-app thresholds:** DORMANT and DEAD limits live on `App` — a settings screen and a checkout button shouldn't share the same bar.
 
 ---
 
