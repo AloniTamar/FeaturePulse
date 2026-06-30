@@ -582,7 +582,15 @@ SDK polls this for remote config.
 
 **Response `200`:**
 ```json
-{ "syncIntervalMinutes": 30, "samplingRate": 1.0 }
+{
+  "enabled": true,
+  "syncIntervalMs": 1800000,
+  "batchSize": 500,
+  "minImpressionMs": 1000,
+  "excludeScreens": [],
+  "samplingRate": 1.0,
+  "sdkMinVersion": "1.0.0"
+}
 ```
 
 ---
@@ -606,7 +614,7 @@ Paginated feature list.
 **Response `200`:**
 ```json
 {
-  "features": [
+  "data": [
     {
       "id": "...",
       "screenName": "MainActivity",
@@ -615,11 +623,11 @@ Paginated feature list.
       "state": "DEAD",
       "isIgnored": false,
       "firstSeen": "2026-05-01T00:00:00Z",
-      "lastInteraction": null
+      "lastInteraction": null,
+      "daysSinceLastUse": null
     }
   ],
-  "total": 42,
-  "page": 1
+  "pagination": { "page": 1, "limit": 20, "total": 42 }
 }
 ```
 
@@ -628,25 +636,25 @@ Paginated feature list.
 #### `GET /features/:featureId` · JWT
 Feature detail with latest aggregate stats.
 
-**Response `200`:** Feature object + `{ "weeklyRate": 0.0, "uniqueUsers": 0 }`
+**Response `200`:** Feature object + `{ "daysSinceLastUse": 12 }` (`null` if never interacted)
 
 ---
 
 #### `GET /features/:featureId/timeline` · JWT
-State-change history.
+Daily interaction history (DailyAggregate rows). Accepts `?days=30` (default 30).
 
 **Response `200`:**
 ```json
-{
-  "transitions": [
-    {
-      "oldState": "THRIVING",
-      "newState": "DECLINING",
-      "changedAt": "2026-06-01T02:00:00Z",
-      "reason": "WoW rate drop >20%"
-    }
-  ]
-}
+[
+  {
+    "featureId": "sha256...",
+    "date": "2026-06-29T00:00:00.000Z",
+    "impressions": 340,
+    "interactions": 12,
+    "uniqueUsers": 9,
+    "interactionRate": 0.035
+  }
+]
 ```
 
 ---
@@ -654,7 +662,7 @@ State-change history.
 #### `PATCH /features/:featureId/ignore` · JWT
 Toggles the `isIgnored` flag.
 
-**Request:** `{ "ignored": true }`
+**Request:** `{ "ignore": true }`
 **Response `200`:** `{ "id": "...", "isIgnored": true }`
 
 ---
@@ -672,11 +680,10 @@ Toggles the `isIgnored` flag.
 **Response `200`:**
 ```json
 {
-  "counts": { "THRIVING": 12, "DECLINING": 3, "DORMANT": 5, "DEAD": 2 },
+  "counts": { "TOTAL": 22, "THRIVING": 12, "DECLINING": 3, "DORMANT": 5, "DEAD": 2 },
   "recentTransitions": [
     { "featureId": "...", "resourceName": "btn_share", "oldState": "DORMANT", "newState": "DEAD", "changedAt": "2026-06-30T02:00:00Z" }
-  ],
-  "trend": [{ "date": "2026-06-29", "avgInteractionRate": 0.047, "dau": 1240 }]
+  ]
 }
 ```
 
@@ -699,7 +706,7 @@ Paginated state transition log.
 
 **Query params:** `page` · `limit`
 
-**Response `200`:** `{ "transitions": [...], "total": N }`
+**Response `200`:** `{ "data": [...], "pagination": { "page": N, "limit": N, "total": N } }`
 
 ---
 
@@ -708,7 +715,7 @@ Paginated state transition log.
 
 **Response `200`:**
 ```json
-[{ "date": "2026-06-29", "avgInteractionRate": 0.047, "dau": 1240 }]
+[{ "date": "2026-06-29", "avgInteractionRate": 0.047 }]
 ```
 
 ---
@@ -743,7 +750,7 @@ Returns AI-generated health summary. Requires `aiInsightsEnabled: true`.
   "generatedAt": "2026-06-30T02:00:00Z"
 }
 ```
-**Errors:** `402` AI Insights not enabled · `503` OpenRouter unavailable
+**Errors:** `404` AI Insights not enabled · `503` OpenRouter unavailable
 
 ---
 
@@ -758,15 +765,18 @@ SDK batch ingestion. Called by WorkManager every 30 min.
   "appId": "clx...",
   "events": [
     {
+      "eventId": "550e8400-e29b-41d4-a716-446655440000",
       "featureId": "sha256...",
       "eventType": "TAP",
-      "timestamp": "2026-06-30T10:15:00Z",
+      "timestamp": 1751284500000,
       "sessionId": "sess_abc"
     }
   ]
 }
 ```
-**Response `202`:** `{ "accepted": 47 }`
+> `timestamp` is unix milliseconds (integer), not an ISO string.
+
+**Response `200`:** `{ "accepted": 47, "rejected": 0, "errors": [], "quotaExceeded": false }`
 **Errors:** `401` invalid API key · `422` schema validation failure · `429` rate limit exceeded
 
 ---
@@ -777,10 +787,9 @@ Registers newly discovered UI elements.
 **Request:**
 ```json
 {
-  "appId": "clx...",
   "features": [
     {
-      "id": "sha256...",
+      "featureId": "sha256...",
       "screenName": "MainActivity",
       "resourceName": "btn_checkout",
       "elementType": "Button",
@@ -789,7 +798,7 @@ Registers newly discovered UI elements.
   ]
 }
 ```
-**Response `200`:** `{ "created": 3, "existing": 11 }`
+**Response `200`:** `{ "registered": 3, "errors": [] }`
 
 ---
 
@@ -800,12 +809,7 @@ Manually triggers the full nightly classification pipeline.
 
 **Response `200`:**
 ```json
-{
-  "appsProcessed": 2,
-  "featuresClassified": 147,
-  "transitionsCreated": 5,
-  "durationMs": 312
-}
+{ "ok": true, "message": "Aggregation complete" }
 ```
 **Errors:** `401` JWT required
 
