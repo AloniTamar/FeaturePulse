@@ -447,3 +447,366 @@ Configure per-app:
 - **AI Insights** — enable/disable and choose nightly vs. on-demand mode
 
 ---
+
+## API Reference
+
+**Base URL:** `https://featurepulse-production-d81d.up.railway.app/api/v1`
+
+**Auth:**
+- JWT endpoints: `Authorization: Bearer <token>`
+- SDK endpoints: `X-API-Key: fp_<key>`
+
+---
+
+### Auth
+
+#### `POST /auth/register`
+Creates a new user account. No app is created automatically.
+
+**Request:**
+```json
+{ "email": "user@example.com", "password": "secret123" }
+```
+**Response `201`:**
+```json
+{ "token": "<jwt>" }
+```
+**Errors:** `400` email already registered · `422` validation error
+
+---
+
+#### `POST /auth/login`
+**Request:**
+```json
+{ "email": "user@example.com", "password": "secret123" }
+```
+**Response `200`:**
+```json
+{
+  "token": "<jwt>",
+  "apps": [{ "id": "...", "name": "My App", "apiKey": "fp_..." }]
+}
+```
+**Errors:** `401` invalid credentials
+
+---
+
+#### `PATCH /auth/me/password` · JWT
+**Request:**
+```json
+{ "currentPassword": "old", "newPassword": "new123" }
+```
+**Response `200`:** `{ "message": "Password updated" }`
+**Errors:** `401` wrong current password
+
+---
+
+#### `DELETE /auth/me` · JWT
+Deletes account and cascades all apps, features, events, and aggregates.
+
+**Response `204`:** no body
+
+---
+
+### Apps
+
+#### `GET /apps` · JWT
+**Response `200`:**
+```json
+[
+  {
+    "id": "clx...",
+    "name": "My App",
+    "packageName": "com.example.myapp",
+    "apiKey": "fp_...",
+    "dormantThresholdDays": 14,
+    "deadThresholdDays": 30,
+    "eventRetentionDays": 7,
+    "aiInsightsEnabled": false,
+    "aiInsightsMode": "nightly"
+  }
+]
+```
+
+---
+
+#### `POST /apps` · JWT
+**Request:**
+```json
+{ "name": "My App", "packageName": "com.example.myapp" }
+```
+**Response `201`:**
+```json
+{ "id": "clx...", "name": "My App", "apiKey": "fp_abc123..." }
+```
+> `apiKey` is returned only on creation — it cannot be retrieved again.
+
+**Errors:** `400` missing name
+
+---
+
+#### `PATCH /apps/:appId` · JWT
+All fields optional.
+
+**Request:**
+```json
+{
+  "name": "New Name",
+  "dormantThresholdDays": 21,
+  "deadThresholdDays": 45,
+  "eventRetentionDays": 14,
+  "aiInsightsEnabled": true,
+  "aiInsightsMode": "on_demand"
+}
+```
+**Response `200`:** updated App object
+**Errors:** `403` not owner · `404` not found
+
+---
+
+#### `DELETE /apps/:appId` · JWT
+**Response `204`:** no body
+**Errors:** `403` not owner
+
+---
+
+#### `POST /apps/:appId/rotate-key` · JWT
+Rotates the API key. Old key is immediately invalidated.
+
+**Response `200`:** `{ "apiKey": "fp_newkey..." }`
+
+---
+
+#### `GET /apps/config?appId=<id>` · None
+SDK polls this for remote config.
+
+**Response `200`:**
+```json
+{ "syncIntervalMinutes": 30, "samplingRate": 1.0 }
+```
+
+---
+
+#### `PUT /apps/:appId/config` · JWT
+**Request:**
+```json
+{ "syncIntervalMinutes": 15, "samplingRate": 0.5 }
+```
+**Response `200`:** updated config object
+
+---
+
+### Features
+
+#### `GET /apps/:appId/features` · JWT
+Paginated feature list.
+
+**Query params:** `state` (THRIVING|DECLINING|DORMANT|DEAD) · `sort` (lastInteraction|interactionRate) · `page` · `limit`
+
+**Response `200`:**
+```json
+{
+  "features": [
+    {
+      "id": "...",
+      "screenName": "MainActivity",
+      "resourceName": "btn_checkout",
+      "elementType": "Button",
+      "state": "DEAD",
+      "isIgnored": false,
+      "firstSeen": "2026-05-01T00:00:00Z",
+      "lastInteraction": null
+    }
+  ],
+  "total": 42,
+  "page": 1
+}
+```
+
+---
+
+#### `GET /features/:featureId` · JWT
+Feature detail with latest aggregate stats.
+
+**Response `200`:** Feature object + `{ "weeklyRate": 0.0, "uniqueUsers": 0 }`
+
+---
+
+#### `GET /features/:featureId/timeline` · JWT
+State-change history.
+
+**Response `200`:**
+```json
+{
+  "transitions": [
+    {
+      "oldState": "THRIVING",
+      "newState": "DECLINING",
+      "changedAt": "2026-06-01T02:00:00Z",
+      "reason": "WoW rate drop >20%"
+    }
+  ]
+}
+```
+
+---
+
+#### `PATCH /features/:featureId/ignore` · JWT
+Toggles the `isIgnored` flag.
+
+**Request:** `{ "ignored": true }`
+**Response `200`:** `{ "id": "...", "isIgnored": true }`
+
+---
+
+#### `GET /apps/:appId/export` · JWT
+**Query params:** `format` (csv|json)
+
+**Response `200`:** CSV file or JSON array with appropriate `Content-Type`
+
+---
+
+### Dashboard
+
+#### `GET /apps/:appId/dashboard` · JWT
+**Response `200`:**
+```json
+{
+  "counts": { "THRIVING": 12, "DECLINING": 3, "DORMANT": 5, "DEAD": 2 },
+  "recentTransitions": [
+    { "featureId": "...", "resourceName": "btn_share", "oldState": "DORMANT", "newState": "DEAD", "changedAt": "2026-06-30T02:00:00Z" }
+  ],
+  "trend": [{ "date": "2026-06-29", "avgInteractionRate": 0.047, "dau": 1240 }]
+}
+```
+
+---
+
+#### `GET /apps/:appId/dead` · JWT
+All DEAD features. Uses `(appId, state)` index — target <5 ms.
+
+**Response `200`:** array of Feature objects
+
+---
+
+#### `GET /apps/:appId/declining` · JWT
+**Response `200`:** array of Feature objects
+
+---
+
+#### `GET /apps/:appId/transitions` · JWT
+Paginated state transition log.
+
+**Query params:** `page` · `limit`
+
+**Response `200`:** `{ "transitions": [...], "total": N }`
+
+---
+
+#### `GET /apps/:appId/trend` · JWT
+**Query params:** `days` (default 30)
+
+**Response `200`:**
+```json
+[{ "date": "2026-06-29", "avgInteractionRate": 0.047, "dau": 1240 }]
+```
+
+---
+
+### Analytics & Insights
+
+#### `GET /apps/:appId/analytics` · JWT
+**Response `200`:**
+```json
+{
+  "screenStats": [
+    { "screenName": "MainActivity", "impressions": 8400, "interactionRate": 0.12 }
+  ],
+  "decliningFeatures": [ "..." ],
+  "reachStats": [
+    { "featureId": "...", "resourceName": "btn_checkout", "reachPct": 0.34 }
+  ],
+  "dauTrend": [{ "date": "2026-06-29", "dau": 1240 }]
+}
+```
+
+---
+
+#### `GET /apps/:appId/insights` · JWT
+Returns AI-generated health summary. Requires `aiInsightsEnabled: true`.
+
+**Response `200`:**
+```json
+{
+  "summary": "Your app's engagement dropped 18% this week...",
+  "bullets": ["Remove btn_share — 0 interactions in 45 days", "..."],
+  "generatedAt": "2026-06-30T02:00:00Z"
+}
+```
+**Errors:** `402` AI Insights not enabled · `503` OpenRouter unavailable
+
+---
+
+### SDK Endpoints
+
+#### `POST /api/v1/events/batch` · API Key
+SDK batch ingestion. Called by WorkManager every 30 min.
+
+**Request:**
+```json
+{
+  "appId": "clx...",
+  "events": [
+    {
+      "featureId": "sha256...",
+      "eventType": "TAP",
+      "timestamp": "2026-06-30T10:15:00Z",
+      "sessionId": "sess_abc"
+    }
+  ]
+}
+```
+**Response `202`:** `{ "accepted": 47 }`
+**Errors:** `401` invalid API key · `422` schema validation failure · `429` rate limit exceeded
+
+---
+
+#### `POST /api/v1/events/discover` · API Key
+Registers newly discovered UI elements.
+
+**Request:**
+```json
+{
+  "appId": "clx...",
+  "features": [
+    {
+      "id": "sha256...",
+      "screenName": "MainActivity",
+      "resourceName": "btn_checkout",
+      "elementType": "Button",
+      "hierarchyPath": "root/frame/btn_checkout"
+    }
+  ]
+}
+```
+**Response `200`:** `{ "created": 3, "existing": 11 }`
+
+---
+
+### Cron
+
+#### `POST /api/v1/cron/trigger` · JWT
+Manually triggers the full nightly classification pipeline.
+
+**Response `200`:**
+```json
+{
+  "appsProcessed": 2,
+  "featuresClassified": 147,
+  "transitionsCreated": 5,
+  "durationMs": 312
+}
+```
+**Errors:** `401` JWT required
+
+---
