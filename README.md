@@ -118,3 +118,65 @@ sequenceDiagram
 ```
 
 ---
+
+## Implementation
+
+### Android SDK
+
+The SDK initializes via a `ContentProvider` (`FeaturePulseInitProvider`) declared in the SDK's own `AndroidManifest.xml`. Android merges library manifests at build time, so the provider runs automatically before `Application.onCreate()` — the same pattern used by Firebase and WorkManager. It reads `API_KEY` and `APP_ID` from the host app's `<meta-data>` entries and calls `FeaturePulse.init()` with no host-app code changes required.
+
+Touch interception uses the **Proxy pattern** on `Window.Callback`. When an Activity resumes, the SDK wraps its window callback; every `dispatchTouchEvent` is intercepted, the touched view is identified, and its fingerprint is computed as `SHA256(screenName + resourceName)` (falling back to `SHA256(screenName + viewClass + hierarchyPath)` for views without resource IDs).
+
+Events are stored in an in-memory **circular buffer** (max 500 entries). `WorkManager` schedules a periodic flush every 30 minutes. On `onTrimMemory()`, the buffer is serialized to SharedPreferences so no events are lost to process death.
+
+### Backend
+
+The server is Node.js with Express. Incoming requests pass through **Zod** schema validation before reaching the service layer. Data access is via **Prisma ORM** against PostgreSQL.
+
+The **aggregation pipeline** runs nightly at 02:00 UTC:
+1. Group `RawEvent` rows into `DailyAggregate` (impressions + interactions + uniqueUsers per feature per day)
+2. Roll up `DailyAggregate` rows into `WeeklyAggregate` (avg interaction rate per feature per week)
+3. Classify all features for an app using `WeeklyAggregate` — **3 DB calls for the entire app** regardless of feature count
+4. Write `StateTransition` rows for any features whose state changed
+5. Delete `RawEvent` rows older than 7 days (TTL enforcement)
+
+### Web Portal
+
+React 18 with React Router v6. App context lives in the URL (`/apps/:appId/...`) — no app ID in localStorage. Auth is JWT. The landing page (`/`) and docs (`/docs`) are public; all other routes require a valid token.
+
+### Running Locally
+
+**Prerequisites:** Node.js 18+, PostgreSQL 14+, Android Studio (SDK/demo-app only)
+
+#### Server
+
+```bash
+cd server
+cp .env.example .env       # fill in DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
+                           # optionally add OPENROUTER_API_KEY for AI Insights
+npx prisma migrate deploy
+npm run dev                # http://localhost:3000
+```
+
+#### Portal
+
+```bash
+cd portal
+npm install
+npm run dev                # http://localhost:5173
+```
+
+#### Seed demo data
+
+```bash
+cd server
+npm run seed -- your@email.com   # creates ShopMate Pro + FitTrack with 60 days of data
+```
+
+#### Tests
+
+```bash
+cd server && npx jest --forceExit --runInBand
+```
+
+---
