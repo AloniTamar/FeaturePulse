@@ -294,3 +294,42 @@ erDiagram
 ```
 
 ---
+
+## DB & Server Efficiency
+
+### Aggregation Pipeline
+
+Raw `RawEvent` rows are never used for classification directly — they are too numerous and too short-lived. Instead, a three-level aggregation pyramid is built nightly:
+
+```
+RawEvent (raw signal, 7-day TTL)
+    ↓  group by featureId + date
+DailyAggregate (impressions, interactions, uniqueUsers, interactionRate — per feature per day)
+    ↓  group by featureId + week
+WeeklyAggregate (avgInteractionRate, totalInteractions — per feature per 7-day window)
+    ↓  read once per app
+Classification (3 DB calls for the entire app, regardless of feature count)
+```
+
+Classifying an app with 10,000 features costs the same as classifying one with 10. The classification job reads all `WeeklyAggregate` rows for an app in a single query, runs the state machine in memory, and writes back only the `StateTransition` rows for features that actually changed.
+
+### Index Strategy
+
+| Index | Table | Purpose |
+|-------|-------|---------|
+| `(appId, state)` | `Feature` | Dead / declining feature list — target <5 ms |
+| `(appId, date)` | `DailyAggregate` | Daily trend queries by app |
+| `(featureId, weekStart)` | `WeeklyAggregate` | Per-feature week lookup during classification |
+| `(appId, date)` | `AppDailyStats` | DAU trend queries |
+| `(featureId, changedAt)` | `StateTransition` | Transition history, newest first |
+| `(featureId, timestamp)` | `RawEvent` | Aggregation scan during nightly run |
+
+### Raw Event TTL
+
+`RawEvent` rows are deleted after `eventRetentionDays` (default 7) by the nightly cron. This keeps the table small — only the rolling week's raw data — while the aggregate tables retain the full history. Once aggregated, raw events serve no further purpose.
+
+### AI Insight Caching
+
+In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored in PostgreSQL. Portal loads are instant — no OpenRouter call at request time. In `on_demand` mode, the insight is generated fresh on each Analytics page visit (higher latency, always current). The `AppInsight` table is a 1-to-1 with `App` — one row, overwritten each nightly run.
+
+---
