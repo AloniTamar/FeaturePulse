@@ -670,6 +670,113 @@ async function main() {
   await seedAppDailyStats(invoicePro.id, invoiceProAllRows)
   console.log(`✓ InvoicePro — ${invoiceProFeatures.length} features`)
 
+  // ─── App 6: StaffScheduler ────────────────────────────────────────────────
+  const staffKey = freshApiKey()
+  const staffScheduler = await prisma.app.create({
+    data: {
+      name: 'StaffScheduler',
+      packageName: 'com.staffscheduler.app',
+      apiKey: staffKey,
+      apiKeyHash: staffKey,
+      userId: user.id,
+      createdAt: daysAgo(58),
+    },
+  })
+
+  const staffFeatures: Array<{
+    screen: string; resource: string; state: string
+    lastInteraction: Date | null; firstSeen: Date
+  }> = [
+    { screen: 'ScheduleScreen',   resource: 'btn_add_shift',          state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(57) },
+    { screen: 'ScheduleScreen',   resource: 'view_weekly_calendar',   state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(57) },
+    { screen: 'ScheduleScreen',   resource: 'btn_today',              state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(57) },
+    { screen: 'ScheduleScreen',   resource: 'btn_publish_schedule',   state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(56) },
+    { screen: 'ScheduleScreen',   resource: 'btn_copy_week',          state: 'DECLINING', lastInteraction: daysAgo(3),  firstSeen: daysAgo(55) },
+    { screen: 'ScheduleScreen',   resource: 'toggle_month_view',      state: 'DORMANT',   lastInteraction: daysAgo(19), firstSeen: daysAgo(53) },
+    { screen: 'ScheduleScreen',   resource: 'btn_export_schedule',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'ShiftScreen',      resource: 'btn_assign_staff',       state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(56) },
+    { screen: 'ShiftScreen',      resource: 'btn_save_shift',         state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(56) },
+    { screen: 'ShiftScreen',      resource: 'field_shift_time',       state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(56) },
+    { screen: 'ShiftScreen',      resource: 'btn_repeat_shift',       state: 'DECLINING', lastInteraction: daysAgo(4),  firstSeen: daysAgo(54) },
+    { screen: 'ShiftScreen',      resource: 'btn_add_break',          state: 'DECLINING', lastInteraction: daysAgo(5),  firstSeen: daysAgo(54) },
+    { screen: 'ShiftScreen',      resource: 'btn_notify_staff',       state: 'DECLINING', lastInteraction: daysAgo(6),  firstSeen: daysAgo(53) },
+    { screen: 'ShiftScreen',      resource: 'btn_shift_notes',        state: 'DORMANT',   lastInteraction: daysAgo(20), firstSeen: daysAgo(52) },
+    { screen: 'ShiftScreen',      resource: 'toggle_overtime',        state: 'DORMANT',   lastInteraction: daysAgo(22), firstSeen: daysAgo(52) },
+    { screen: 'ShiftScreen',      resource: 'btn_shift_template',     state: 'DORMANT',   lastInteraction: daysAgo(24), firstSeen: daysAgo(51) },
+    { screen: 'ShiftScreen',      resource: 'btn_shift_cost',         state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(53) },
+    { screen: 'ApprovalsScreen',  resource: 'btn_approve_request',    state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(55) },
+    { screen: 'ApprovalsScreen',  resource: 'btn_deny_request',       state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(55) },
+    { screen: 'ApprovalsScreen',  resource: 'btn_bulk_approve',       state: 'DECLINING', lastInteraction: daysAgo(7),  firstSeen: daysAgo(53) },
+    { screen: 'ApprovalsScreen',  resource: 'btn_request_history',    state: 'DECLINING', lastInteraction: daysAgo(8),  firstSeen: daysAgo(53) },
+    { screen: 'ApprovalsScreen',  resource: 'toggle_approval_required',state: 'DORMANT',  lastInteraction: daysAgo(25), firstSeen: daysAgo(51) },
+    { screen: 'ApprovalsScreen',  resource: 'btn_auto_approve',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'ApprovalsScreen',  resource: 'btn_escalate_request',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'StaffScreen',      resource: 'btn_add_staff',          state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(55) },
+    { screen: 'StaffScreen',      resource: 'btn_set_availability',   state: 'DORMANT',   lastInteraction: daysAgo(26), firstSeen: daysAgo(51) },
+    { screen: 'StaffScreen',      resource: 'btn_staff_report',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'StaffScreen',      resource: 'btn_import_staff',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'StaffScreen',      resource: 'btn_staff_groups',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(51) },
+    { screen: 'SettingsScreen',   resource: 'toggle_notifications',   state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(54) },
+    { screen: 'SettingsScreen',   resource: 'btn_pay_rates',          state: 'DECLINING', lastInteraction: daysAgo(9),  firstSeen: daysAgo(52) },
+    { screen: 'SettingsScreen',   resource: 'toggle_time_tracking',   state: 'DORMANT',   lastInteraction: daysAgo(27), firstSeen: daysAgo(50) },
+    { screen: 'SettingsScreen',   resource: 'btn_labor_law_rules',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(51) },
+    { screen: 'SettingsScreen',   resource: 'btn_integration_sync',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(51) },
+    { screen: 'SettingsScreen',   resource: 'btn_white_label',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(50) },
+  ]
+
+  const staffAllRows: AggRow[] = []
+
+  for (const f of staffFeatures) {
+    const id = fid(f.screen, f.resource)
+    await prisma.feature.create({
+      data: {
+        id,
+        appId: staffScheduler.id,
+        elementType: 'View',
+        resourceName: f.resource,
+        screenName: f.screen,
+        state: f.state,
+        firstSeen: f.firstSeen,
+        lastInteraction: f.lastInteraction,
+      },
+    })
+
+    const aggFn = f.state === 'THRIVING' ? thrivingAggregates
+      : f.state === 'DECLINING' ? decliningAggregates
+      : f.state === 'DORMANT'   ? dormantAggregates
+      : deadAggregates
+
+    const rows = aggFn(id, staffScheduler.id)
+    await prisma.dailyAggregate.createMany({ data: rows })
+    staffAllRows.push(...rows)
+    await seedWeeklyAggregates(id, rows)
+
+    if (f.state === 'THRIVING') {
+      await prisma.stateTransition.create({ data: { featureId: id, oldState: null, newState: 'THRIVING', changedAt: f.firstSeen, reason: 'Feature first seen' } })
+    } else if (f.state === 'DECLINING') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,       newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING', newState: 'DECLINING', changedAt: daysAgo(22), reason: 'Interaction rate fell below 2% for 7 days' },
+      ]})
+    } else if (f.state === 'DORMANT') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(32), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(16), reason: 'Interaction rate below 1% for 14 days' },
+      ]})
+    } else {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(45), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(33), reason: 'Interaction rate below 1% for 14 days' },
+        { featureId: id, oldState: 'DORMANT',   newState: 'DEAD',      changedAt: daysAgo(5),  reason: 'Zero interactions for 30 days' },
+      ]})
+    }
+  }
+
+  await seedAppDailyStats(staffScheduler.id, staffAllRows)
+  console.log(`✓ StaffScheduler — ${staffFeatures.length} features`)
+
   console.log('Seed complete.')
 }
 
