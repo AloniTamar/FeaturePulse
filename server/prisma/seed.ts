@@ -562,6 +562,114 @@ async function main() {
   await seedAppDailyStats(noteSync.id, noteSyncAllRows)
   console.log(`✓ NoteSync — ${noteSyncFeatures.length} features`)
 
+  // ─── App 5: InvoicePro ────────────────────────────────────────────────────
+  const invoiceProKey = freshApiKey()
+  const invoicePro = await prisma.app.create({
+    data: {
+      name: 'InvoicePro',
+      packageName: 'com.invoicepro.app',
+      apiKey: invoiceProKey,
+      apiKeyHash: invoiceProKey,
+      userId: user.id,
+      createdAt: daysAgo(60),
+    },
+  })
+
+  const invoiceProFeatures: Array<{
+    screen: string; resource: string; state: string
+    lastInteraction: Date | null; firstSeen: Date
+  }> = [
+    { screen: 'DashboardScreen',      resource: 'card_revenue_summary',  state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'DashboardScreen',      resource: 'btn_create_invoice',    state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'DashboardScreen',      resource: 'chart_monthly_revenue', state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'DashboardScreen',      resource: 'btn_view_overdue',      state: 'DECLINING', lastInteraction: daysAgo(2),  firstSeen: daysAgo(57) },
+    { screen: 'DashboardScreen',      resource: 'card_pending_count',    state: 'DECLINING', lastInteraction: daysAgo(3),  firstSeen: daysAgo(57) },
+    { screen: 'DashboardScreen',      resource: 'btn_refresh_dashboard', state: 'DORMANT',   lastInteraction: daysAgo(18), firstSeen: daysAgo(54) },
+    { screen: 'DashboardScreen',      resource: 'widget_tax_summary',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_add_line_item',     state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'CreateInvoiceScreen',  resource: 'field_client_select',   state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_save_draft',        state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(57) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_send_invoice',      state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(57) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_add_discount',      state: 'DECLINING', lastInteraction: daysAgo(4),  firstSeen: daysAgo(55) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_add_tax',           state: 'DECLINING', lastInteraction: daysAgo(5),  firstSeen: daysAgo(55) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_preview_pdf',       state: 'DECLINING', lastInteraction: daysAgo(6),  firstSeen: daysAgo(55) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_add_logo',          state: 'DORMANT',   lastInteraction: daysAgo(20), firstSeen: daysAgo(53) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_add_notes',         state: 'DORMANT',   lastInteraction: daysAgo(22), firstSeen: daysAgo(53) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_payment_terms',     state: 'DORMANT',   lastInteraction: daysAgo(24), firstSeen: daysAgo(52) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_recurring_setup',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'CreateInvoiceScreen',  resource: 'btn_multi_currency',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'ClientsScreen',        resource: 'btn_add_client',        state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'ClientsScreen',        resource: 'btn_search_clients',    state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'ClientsScreen',        resource: 'btn_client_history',    state: 'DECLINING', lastInteraction: daysAgo(5),  firstSeen: daysAgo(55) },
+    { screen: 'ClientsScreen',        resource: 'btn_import_contacts',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'ClientsScreen',        resource: 'btn_export_clients',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'ClientsScreen',        resource: 'btn_merge_clients',     state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(53) },
+    { screen: 'ClientsScreen',        resource: 'btn_client_portal',     state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(53) },
+    { screen: 'ReportsScreen',        resource: 'btn_revenue_report',    state: 'DECLINING', lastInteraction: daysAgo(7),  firstSeen: daysAgo(54) },
+    { screen: 'ReportsScreen',        resource: 'btn_tax_report',        state: 'DORMANT',   lastInteraction: daysAgo(25), firstSeen: daysAgo(52) },
+    { screen: 'ReportsScreen',        resource: 'btn_custom_date_range', state: 'DORMANT',   lastInteraction: daysAgo(26), firstSeen: daysAgo(52) },
+    { screen: 'ReportsScreen',        resource: 'btn_export_report',     state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(53) },
+    { screen: 'ReportsScreen',        resource: 'btn_schedule_report',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'ReportsScreen',        resource: 'chart_client_breakdown',state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'SettingsScreen',       resource: 'btn_invoice_template',  state: 'DECLINING', lastInteraction: daysAgo(8),  firstSeen: daysAgo(54) },
+    { screen: 'SettingsScreen',       resource: 'toggle_auto_reminder',  state: 'DORMANT',   lastInteraction: daysAgo(27), firstSeen: daysAgo(51) },
+    { screen: 'SettingsScreen',       resource: 'btn_payment_gateway',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'SettingsScreen',       resource: 'btn_signature_setup',   state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(51) },
+  ]
+
+  const invoiceProAllRows: AggRow[] = []
+
+  for (const f of invoiceProFeatures) {
+    const id = fid(f.screen, f.resource)
+    await prisma.feature.create({
+      data: {
+        id,
+        appId: invoicePro.id,
+        elementType: 'View',
+        resourceName: f.resource,
+        screenName: f.screen,
+        state: f.state,
+        firstSeen: f.firstSeen,
+        lastInteraction: f.lastInteraction,
+      },
+    })
+
+    const aggFn = f.state === 'THRIVING' ? thrivingAggregates
+      : f.state === 'DECLINING' ? decliningAggregates
+      : f.state === 'DORMANT'   ? dormantAggregates
+      : deadAggregates
+
+    const rows = aggFn(id, invoicePro.id)
+    await prisma.dailyAggregate.createMany({ data: rows })
+    invoiceProAllRows.push(...rows)
+    await seedWeeklyAggregates(id, rows)
+
+    if (f.state === 'THRIVING') {
+      await prisma.stateTransition.create({ data: { featureId: id, oldState: null, newState: 'THRIVING', changedAt: f.firstSeen, reason: 'Feature first seen' } })
+    } else if (f.state === 'DECLINING') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,       newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING', newState: 'DECLINING', changedAt: daysAgo(22), reason: 'Interaction rate fell below 2% for 7 days' },
+      ]})
+    } else if (f.state === 'DORMANT') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(32), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(16), reason: 'Interaction rate below 1% for 14 days' },
+      ]})
+    } else {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(45), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(33), reason: 'Interaction rate below 1% for 14 days' },
+        { featureId: id, oldState: 'DORMANT',   newState: 'DEAD',      changedAt: daysAgo(5),  reason: 'Zero interactions for 30 days' },
+      ]})
+    }
+  }
+
+  await seedAppDailyStats(invoicePro.id, invoiceProAllRows)
+  console.log(`✓ InvoicePro — ${invoiceProFeatures.length} features`)
+
   console.log('Seed complete.')
 }
 
