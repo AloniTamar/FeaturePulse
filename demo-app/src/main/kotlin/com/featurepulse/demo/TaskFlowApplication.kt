@@ -1,4 +1,3 @@
-// demo-app/src/main/kotlin/com/featurepulse/demo/DemoApplication.kt
 package com.featurepulse.demo
 
 import android.app.Application
@@ -6,7 +5,7 @@ import com.featurepulse.FeaturePulse
 import com.featurepulse.PulseConfig
 import java.util.concurrent.TimeUnit
 
-class DemoApplication : Application() {
+class TaskFlowApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         FeaturePulse.init(

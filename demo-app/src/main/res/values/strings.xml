@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TaskFlow</string>
+    <string name="title_task_list">My Tasks</string>
+    <string name="title_task_detail">Task Detail</string>
+    <string name="title_projects">Projects</string>
+    <string name="title_settings">Settings</string>
+</resources>
