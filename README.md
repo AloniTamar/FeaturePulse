@@ -444,7 +444,7 @@ erDiagram
         string deviceId
     }
     DailyAggregate {
-        string featureId PK-FK
+        string featureId PK
         string appId FK
         date date PK
         int impressions
@@ -453,7 +453,7 @@ erDiagram
         float interactionRate
     }
     WeeklyAggregate {
-        string featureId PK-FK
+        string featureId PK
         datetime weekStart PK
         float avgInteractionRate
         int totalInteractions
@@ -461,7 +461,7 @@ erDiagram
         int uniqueUsers
     }
     AppDailyStats {
-        string appId PK-FK
+        string appId PK
         date date PK
         int dailyActiveUsers
         int totalImpressions
@@ -476,7 +476,7 @@ erDiagram
         string reason
     }
     AppInsight {
-        string appId PK-FK
+        string appId PK
         string summary
         json bullets
         datetime generatedAt
