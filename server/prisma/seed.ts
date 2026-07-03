@@ -456,6 +456,112 @@ async function main() {
   console.log(`  TaskFlow apiKey: ${taskFlowKey}`)
   console.log(`  TaskFlow appId:  ${taskFlow.id}`)
 
+  // ─── App 4: NoteSync ──────────────────────────────────────────────────────
+  const noteSyncKey = freshApiKey()
+  const noteSync = await prisma.app.create({
+    data: {
+      name: 'NoteSync',
+      packageName: 'com.notesync.app',
+      apiKey: noteSyncKey,
+      apiKeyHash: noteSyncKey,
+      userId: user.id,
+      createdAt: daysAgo(62),
+    },
+  })
+
+  const noteSyncFeatures: Array<{
+    screen: string; resource: string; state: string
+    lastInteraction: Date | null; firstSeen: Date
+  }> = [
+    { screen: 'NoteListScreen', resource: 'btn_create_note',       state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'NoteListScreen', resource: 'btn_search',            state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'NoteListScreen', resource: 'fab_new_note',          state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'NoteListScreen', resource: 'toggle_grid_view',      state: 'DECLINING', lastInteraction: daysAgo(2),  firstSeen: daysAgo(57) },
+    { screen: 'NoteListScreen', resource: 'btn_sort_notes',        state: 'DORMANT',   lastInteraction: daysAgo(19), firstSeen: daysAgo(54) },
+    { screen: 'NoteListScreen', resource: 'btn_select_all',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'NoteListScreen', resource: 'btn_import',            state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'EditorScreen',   resource: 'btn_save',              state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'EditorScreen',   resource: 'btn_bold',              state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'EditorScreen',   resource: 'btn_insert_checklist',  state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(57) },
+    { screen: 'EditorScreen',   resource: 'btn_italic',            state: 'DECLINING', lastInteraction: daysAgo(3),  firstSeen: daysAgo(56) },
+    { screen: 'EditorScreen',   resource: 'btn_underline',         state: 'DECLINING', lastInteraction: daysAgo(4),  firstSeen: daysAgo(56) },
+    { screen: 'EditorScreen',   resource: 'btn_insert_image',      state: 'DORMANT',   lastInteraction: daysAgo(17), firstSeen: daysAgo(54) },
+    { screen: 'EditorScreen',   resource: 'btn_word_count',        state: 'DORMANT',   lastInteraction: daysAgo(21), firstSeen: daysAgo(53) },
+    { screen: 'EditorScreen',   resource: 'btn_share_note',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'EditorScreen',   resource: 'btn_export_pdf',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'EditorScreen',   resource: 'btn_voice_input',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'EditorScreen',   resource: 'btn_insert_table',      state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'TagsScreen',     resource: 'btn_create_tag',        state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(56) },
+    { screen: 'TagsScreen',     resource: 'btn_rename_tag',        state: 'DECLINING', lastInteraction: daysAgo(5),  firstSeen: daysAgo(54) },
+    { screen: 'TagsScreen',     resource: 'btn_delete_tag',        state: 'DECLINING', lastInteraction: daysAgo(6),  firstSeen: daysAgo(54) },
+    { screen: 'TagsScreen',     resource: 'btn_tag_color',         state: 'DORMANT',   lastInteraction: daysAgo(23), firstSeen: daysAgo(52) },
+    { screen: 'TagsScreen',     resource: 'btn_merge_tags',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(53) },
+    { screen: 'SearchScreen',   resource: 'field_search',          state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'SearchScreen',   resource: 'btn_filter_by_tag',     state: 'DECLINING', lastInteraction: daysAgo(4),  firstSeen: daysAgo(55) },
+    { screen: 'SearchScreen',   resource: 'btn_filter_by_date',    state: 'DORMANT',   lastInteraction: daysAgo(25), firstSeen: daysAgo(53) },
+    { screen: 'SearchScreen',   resource: 'btn_save_search',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'SearchScreen',   resource: 'toggle_search_content', state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+    { screen: 'SettingsScreen', resource: 'toggle_auto_sync',      state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(57) },
+    { screen: 'SettingsScreen', resource: 'toggle_dark_mode',      state: 'DECLINING', lastInteraction: daysAgo(3),  firstSeen: daysAgo(55) },
+    { screen: 'SettingsScreen', resource: 'toggle_biometric_lock', state: 'DORMANT',   lastInteraction: daysAgo(24), firstSeen: daysAgo(53) },
+    { screen: 'SettingsScreen', resource: 'btn_export_all',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'SettingsScreen', resource: 'btn_clear_cache',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'SettingsScreen', resource: 'btn_backup_now',        state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(53) },
+  ]
+
+  const noteSyncAllRows: AggRow[] = []
+
+  for (const f of noteSyncFeatures) {
+    const id = fid(f.screen, f.resource)
+    await prisma.feature.create({
+      data: {
+        id,
+        appId: noteSync.id,
+        elementType: 'View',
+        resourceName: f.resource,
+        screenName: f.screen,
+        state: f.state,
+        firstSeen: f.firstSeen,
+        lastInteraction: f.lastInteraction,
+      },
+    })
+
+    const aggFn = f.state === 'THRIVING' ? thrivingAggregates
+      : f.state === 'DECLINING' ? decliningAggregates
+      : f.state === 'DORMANT'   ? dormantAggregates
+      : deadAggregates
+
+    const rows = aggFn(id, noteSync.id)
+    await prisma.dailyAggregate.createMany({ data: rows })
+    noteSyncAllRows.push(...rows)
+    await seedWeeklyAggregates(id, rows)
+
+    if (f.state === 'THRIVING') {
+      await prisma.stateTransition.create({ data: { featureId: id, oldState: null, newState: 'THRIVING', changedAt: f.firstSeen, reason: 'Feature first seen' } })
+    } else if (f.state === 'DECLINING') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,       newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING', newState: 'DECLINING', changedAt: daysAgo(22), reason: 'Interaction rate fell below 2% for 7 days' },
+      ]})
+    } else if (f.state === 'DORMANT') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(32), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(16), reason: 'Interaction rate below 1% for 14 days' },
+      ]})
+    } else {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(45), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(33), reason: 'Interaction rate below 1% for 14 days' },
+        { featureId: id, oldState: 'DORMANT',   newState: 'DEAD',      changedAt: daysAgo(5),  reason: 'Zero interactions for 30 days' },
+      ]})
+    }
+  }
+
+  await seedAppDailyStats(noteSync.id, noteSyncAllRows)
+  console.log(`✓ NoteSync — ${noteSyncFeatures.length} features`)
+
   console.log('Seed complete.')
 }
 
