@@ -69,7 +69,7 @@ const ClockIcon: FC<{ className?: string }> = ({ className }) => (
 )
 
 const PAGE_LABELS: Record<string, string> = {
-  '/': 'SDK Docs',
+  '/': 'Documentation',
   '/apps': 'Apps',
   '/account': 'Account',
   'dashboard': 'Dashboard',
@@ -306,7 +306,7 @@ function Sidebar({ deadCount }: { deadCount: number }) {
         </p>
         <NavItem to="/apps"    label="Apps"    Icon={AppsIcon} end />
         <NavItem to="/account" label="Account" Icon={PersonIcon} />
-        <NavItem to="/"        label="SDK Docs" Icon={DocIcon} end />
+        <NavItem to="/"        label="Documentation" Icon={DocIcon} end />
       </nav>
 
       {/* Footer — App Switcher + user info */}
