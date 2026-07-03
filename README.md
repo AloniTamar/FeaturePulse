@@ -28,14 +28,22 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 
 ---
 
-## Screenshots & Video
+## Screenshots
 
-> 📸 *Screenshots and demo video coming soon.*
->
-> - [ ] Portal dashboard screenshot
-> - [ ] Features list (DEAD features highlighted)
-> - [ ] Analytics page (DAU + screen stats + AI insights)
-> - [ ] Demo video: SDK integration walkthrough + portal tour
+### Dashboard
+![Dashboard](docs/screenshots/dashboard.png)
+
+### Features List
+![Features](docs/screenshots/features.png)
+
+### Feature Detail
+![Feature Detail](docs/screenshots/feature-detail.png)
+
+### Transitions
+![Transitions](docs/screenshots/transitions.png)
+
+### Analytics
+![Analytics](docs/screenshots/analytics.png)
 
 ---
 
@@ -155,58 +163,376 @@ Configure per-app:
 
 ## API Reference
 
-**Base URL:** `https://featurepulse-production-d81d.up.railway.app/api/v1`  
-**Auth:** JWT endpoints → `Authorization: Bearer <token>` · SDK endpoints → `X-API-Key: fp_<key>`
+**Base URL:** `https://featurepulse-production-d81d.up.railway.app/api/v1`
+
+**Auth:**
+- JWT endpoints: `Authorization: Bearer <token>`
+- SDK endpoints: `X-API-Key: fp_<key>`
+
+---
 
 ### Auth
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/auth/register` | Create account — returns JWT |
-| `POST` | `/auth/login` | Login — returns JWT + apps list |
-| `PATCH` | `/auth/me/password` | Change password |
-| `DELETE` | `/auth/me` | Delete account and all data |
+
+#### `POST /auth/register`
+Creates a new user account. No app is created automatically.
+
+**Request:**
+```json
+{ "email": "user@example.com", "password": "secret123" }
+```
+**Response `201`:**
+```json
+{ "token": "<jwt>" }
+```
+**Errors:** `400` email already registered · `422` validation error
+
+---
+
+#### `POST /auth/login`
+**Request:**
+```json
+{ "email": "user@example.com", "password": "secret123" }
+```
+**Response `200`:**
+```json
+{
+  "token": "<jwt>",
+  "apps": [{ "id": "...", "name": "My App", "apiKey": "fp_..." }]
+}
+```
+**Errors:** `401` invalid credentials
+
+---
+
+#### `PATCH /auth/me/password` · JWT
+**Request:**
+```json
+{ "currentPassword": "old", "newPassword": "new123" }
+```
+**Response `200`:** `{ "message": "Password updated" }`
+**Errors:** `401` wrong current password
+
+---
+
+#### `DELETE /auth/me` · JWT
+Deletes account and cascades all apps, features, events, and aggregates.
+
+**Response `204`:** no body
+
+---
 
 ### Apps
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/apps` | List your apps |
-| `POST` | `/apps` | Create app — returns `apiKey` (shown once) |
-| `PATCH` | `/apps/:appId` | Update name, thresholds, AI settings |
-| `DELETE` | `/apps/:appId` | Delete app and all data |
-| `POST` | `/apps/:appId/rotate-key` | Rotate API key (old key immediately invalidated) |
-| `GET` | `/apps/config?appId=` | SDK remote config (sync interval, batch size, sampling) |
-| `PUT` | `/apps/:appId/config` | Update SDK config |
+
+#### `GET /apps` · JWT
+**Response `200`:**
+```json
+[
+  {
+    "id": "clx...",
+    "name": "My App",
+    "packageName": "com.example.myapp",
+    "apiKey": "fp_...",
+    "dormantThresholdDays": 14,
+    "deadThresholdDays": 30,
+    "eventRetentionDays": 7,
+    "aiInsightsEnabled": false,
+    "aiInsightsMode": "nightly"
+  }
+]
+```
+
+---
+
+#### `POST /apps` · JWT
+**Request:**
+```json
+{ "name": "My App", "packageName": "com.example.myapp" }
+```
+**Response `201`:**
+```json
+{ "id": "clx...", "name": "My App", "apiKey": "fp_abc123..." }
+```
+> `apiKey` is returned only on creation — it cannot be retrieved again.
+
+**Errors:** `400` missing name
+
+---
+
+#### `PATCH /apps/:appId` · JWT
+All fields optional.
+
+**Request:**
+```json
+{
+  "name": "New Name",
+  "dormantThresholdDays": 21,
+  "deadThresholdDays": 45,
+  "eventRetentionDays": 14,
+  "aiInsightsEnabled": true,
+  "aiInsightsMode": "on_demand"
+}
+```
+**Response `200`:** updated App object
+**Errors:** `403` not owner · `404` not found
+
+---
+
+#### `DELETE /apps/:appId` · JWT
+**Response `204`:** no body
+**Errors:** `403` not owner
+
+---
+
+#### `POST /apps/:appId/rotate-key` · JWT
+Rotates the API key. Old key is immediately invalidated.
+
+**Response `200`:** `{ "apiKey": "fp_newkey..." }`
+
+---
+
+#### `GET /apps/config?appId=<id>` · None
+SDK polls this for remote config.
+
+**Response `200`:**
+```json
+{
+  "enabled": true,
+  "syncIntervalMs": 1800000,
+  "batchSize": 500,
+  "minImpressionMs": 1000,
+  "excludeScreens": [],
+  "samplingRate": 1.0,
+  "sdkMinVersion": "1.0.0"
+}
+```
+
+---
+
+#### `PUT /apps/:appId/config` · JWT
+**Request:**
+```json
+{ "syncIntervalMinutes": 15, "samplingRate": 0.5 }
+```
+**Response `200`:** updated config object
+
+---
 
 ### Features
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/apps/:appId/features` | Paginated list — filter by `state`, sort, page |
-| `GET` | `/features/:featureId` | Feature detail + `daysSinceLastUse` |
-| `GET` | `/features/:featureId/timeline` | Daily interaction history (`?days=30`) |
-| `PATCH` | `/features/:featureId/ignore` | Toggle ignored — `{ "ignore": true }` |
-| `GET` | `/apps/:appId/export` | Export all features as CSV or JSON |
+
+#### `GET /apps/:appId/features` · JWT
+Paginated feature list.
+
+**Query params:** `state` (THRIVING|DECLINING|DORMANT|DEAD) · `sort` (lastInteraction|interactionRate) · `page` · `limit`
+
+**Response `200`:**
+```json
+{
+  "data": [
+    {
+      "id": "...",
+      "screenName": "MainActivity",
+      "resourceName": "btn_checkout",
+      "elementType": "Button",
+      "state": "DEAD",
+      "isIgnored": false,
+      "firstSeen": "2026-05-01T00:00:00Z",
+      "lastInteraction": null,
+      "daysSinceLastUse": null
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 42 }
+}
+```
+
+---
+
+#### `GET /features/:featureId` · JWT
+Feature detail with latest aggregate stats.
+
+**Response `200`:** Feature object + `{ "daysSinceLastUse": 12 }` (`null` if never interacted)
+
+---
+
+#### `GET /features/:featureId/timeline` · JWT
+Daily interaction history (DailyAggregate rows). Accepts `?days=30` (default 30).
+
+**Response `200`:**
+```json
+[
+  {
+    "featureId": "sha256...",
+    "date": "2026-06-29T00:00:00.000Z",
+    "impressions": 340,
+    "interactions": 12,
+    "uniqueUsers": 9,
+    "interactionRate": 0.035
+  }
+]
+```
+
+---
+
+#### `PATCH /features/:featureId/ignore` · JWT
+Toggles the `isIgnored` flag.
+
+**Request:** `{ "ignore": true }`
+**Response `200`:** `{ "id": "...", "isIgnored": true }`
+
+---
+
+#### `GET /apps/:appId/export` · JWT
+**Query params:** `format` (csv|json)
+
+**Response `200`:** CSV file or JSON array with appropriate `Content-Type`
+
+---
 
 ### Dashboard
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/apps/:appId/dashboard` | State counts + recent transitions |
-| `GET` | `/apps/:appId/dead` | All DEAD features (indexed, <5 ms) |
-| `GET` | `/apps/:appId/declining` | All DECLINING features |
-| `GET` | `/apps/:appId/transitions` | Paginated state-change log |
-| `GET` | `/apps/:appId/trend` | Daily avg interaction rate (`?days=30`) |
+
+#### `GET /apps/:appId/dashboard` · JWT
+**Response `200`:**
+```json
+{
+  "counts": { "TOTAL": 22, "THRIVING": 12, "DECLINING": 3, "DORMANT": 5, "DEAD": 2 },
+  "recentTransitions": [
+    { "featureId": "...", "resourceName": "btn_share", "oldState": "DORMANT", "newState": "DEAD", "changedAt": "2026-06-30T02:00:00Z" }
+  ]
+}
+```
+
+---
+
+#### `GET /apps/:appId/dead` · JWT
+All DEAD features. Uses `(appId, state)` index — target <5 ms.
+
+**Response `200`:** array of Feature objects
+
+---
+
+#### `GET /apps/:appId/declining` · JWT
+**Response `200`:** array of Feature objects
+
+---
+
+#### `GET /apps/:appId/transitions` · JWT
+Paginated state transition log.
+
+**Query params:** `page` · `limit`
+
+**Response `200`:** `{ "data": [...], "pagination": { "page": N, "limit": N, "total": N } }`
+
+---
+
+#### `GET /apps/:appId/trend` · JWT
+**Query params:** `days` (default 30)
+
+**Response `200`:**
+```json
+[{ "date": "2026-06-29", "avgInteractionRate": 0.047 }]
+```
+
+---
 
 ### Analytics & Insights
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/apps/:appId/analytics` | Screen breakdown, top declining, DAU trend, feature reach |
-| `GET` | `/apps/:appId/insights` | AI health summary + action bullets (requires `aiInsightsEnabled`) |
 
-### SDK
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `POST` | `/api/v1/events/batch` | API Key | Batch ingest touch events (called every 30 min by WorkManager) |
-| `POST` | `/api/v1/events/discover` | API Key | Register newly discovered UI elements |
-| `POST` | `/api/v1/cron/trigger` | JWT | Manually trigger the nightly classification pipeline |
+#### `GET /apps/:appId/analytics` · JWT
+**Response `200`:**
+```json
+{
+  "screenBreakdown": [
+    { "screenName": "MainActivity", "total": 22, "thriving": 18, "declining": 2, "dormant": 1, "dead": 1, "healthPct": 82 }
+  ],
+  "topDeclining": [
+    { "id": "...", "resourceName": "btn_share", "screenName": "MainActivity", "state": "DECLINING", "wowChangePct": 35, "lastInteraction": "2026-06-30T12:00:00Z" }
+  ],
+  "rateHistogram": [
+    { "bucket": "0-10%", "count": 5 },
+    { "bucket": "10-30%", "count": 8 },
+    { "bucket": "30-60%", "count": 6 },
+    { "bucket": "60-100%", "count": 3 }
+  ],
+  "featureReach": [
+    { "featureId": "...", "resourceName": "btn_checkout", "screenName": "MainActivity", "reachPct": 34 }
+  ],
+  "dauTrend": [{ "date": "2026-06-29", "dailyActiveUsers": 1240 }]
+}
+```
+
+---
+
+#### `GET /apps/:appId/insights` · JWT
+Returns AI-generated health summary. Requires `aiInsightsEnabled: true`.
+
+**Response `200`:**
+```json
+{
+  "summary": "Your app's engagement dropped 18% this week...",
+  "bullets": ["Remove btn_share — 0 interactions in 45 days", "..."],
+  "generatedAt": "2026-06-30T02:00:00Z"
+}
+```
+**Errors:** `404` AI Insights not enabled · `503` OpenRouter unavailable
+
+---
+
+### SDK Endpoints
+
+#### `POST /api/v1/events/batch` · API Key
+SDK batch ingestion. Called by WorkManager every 30 min.
+
+**Request:**
+```json
+{
+  "appId": "clx...",
+  "events": [
+    {
+      "eventId": "550e8400-e29b-41d4-a716-446655440000",
+      "featureId": "sha256...",
+      "eventType": "TAP",
+      "timestamp": 1751284500000,
+      "sessionId": "sess_abc"
+    }
+  ]
+}
+```
+> `timestamp` is unix milliseconds (integer), not an ISO string.
+
+**Response `200`:** `{ "accepted": 47, "rejected": 0, "errors": [], "quotaExceeded": false }`
+**Errors:** `401` invalid API key · `422` schema validation failure · `429` rate limit exceeded
+
+---
+
+#### `POST /api/v1/events/discover` · API Key
+Registers newly discovered UI elements.
+
+**Request:**
+```json
+{
+  "features": [
+    {
+      "featureId": "sha256...",
+      "screenName": "MainActivity",
+      "resourceName": "btn_checkout",
+      "elementType": "Button",
+      "hierarchyPath": "root/frame/btn_checkout"
+    }
+  ]
+}
+```
+**Response `200`:** `{ "registered": 3, "errors": [] }`
+
+---
+
+### Cron
+
+#### `POST /api/v1/cron/trigger` · JWT
+Manually triggers the full nightly classification pipeline.
+
+**Response `200`:**
+```json
+{ "ok": true, "message": "Aggregation complete" }
+```
+**Errors:** `401` JWT required
 
 ---
 
@@ -296,38 +622,59 @@ stateDiagram-v2
 
 ### Android SDK
 
-Initializes via `ContentProvider` (`FeaturePulseInitProvider`) merged at build time — the same zero-code pattern as Firebase and WorkManager. Reads `API_KEY` and `APP_ID` from `<meta-data>` entries; no Application subclass needed.
+The SDK initializes via a `ContentProvider` (`FeaturePulseInitProvider`) declared in the SDK's own `AndroidManifest.xml`. Android merges library manifests at build time, so the provider runs automatically before `Application.onCreate()` — the same pattern used by Firebase and WorkManager. It reads `API_KEY` and `APP_ID` from the host app's `<meta-data>` entries and calls `FeaturePulse.init()` with no host-app code changes required.
 
-Touch interception wraps `Window.Callback` via the **Proxy pattern**. Every `dispatchTouchEvent` is fingerprinted as `SHA256(screenName + resourceName)`, falling back to `SHA256(screenName + viewClass + hierarchyPath)` for views without a resource ID.
+Touch interception uses the **Proxy pattern** on `Window.Callback`. When an Activity resumes, the SDK wraps its window callback; every `dispatchTouchEvent` is intercepted, the touched view is identified, and its fingerprint is computed as `SHA256(screenName + resourceName)` (falling back to `SHA256(screenName + viewClass + hierarchyPath)` for views without resource IDs).
 
-Events buffer in an in-memory **circular buffer** (max 500). WorkManager flushes every 30 min; `onTrimMemory()` persists to SharedPreferences so no events are lost to process death.
+Events are stored in an in-memory **circular buffer** (max 500 entries). `WorkManager` schedules a periodic flush every 30 minutes. On `onTrimMemory()`, the buffer is serialized to SharedPreferences so no events are lost to process death.
 
 ### Backend
 
-Node.js / Express with **Zod** validation and **Prisma ORM**. The nightly pipeline (02:00 UTC) rolls `RawEvent` → `DailyAggregate` → `WeeklyAggregate`, classifies all features in **3 DB calls per app**, writes `StateTransition` rows for changed features, and purges raw events older than 7 days.
+The server is Node.js with Express. Incoming requests pass through **Zod** schema validation before reaching the service layer. Data access is via **Prisma ORM** against PostgreSQL.
+
+The **aggregation pipeline** runs nightly at 02:00 UTC:
+1. Group `RawEvent` rows into `DailyAggregate` (impressions + interactions + uniqueUsers per feature per day)
+2. Roll up `DailyAggregate` rows into `WeeklyAggregate` (avg interaction rate per feature per week)
+3. Classify all features for an app using `WeeklyAggregate` — **3 DB calls for the entire app** regardless of feature count
+4. Write `StateTransition` rows for any features whose state changed
+5. Delete `RawEvent` rows older than 7 days (TTL enforcement)
 
 ### Web Portal
 
-React 18, React Router v6. App context is URL-scoped (`/apps/:appId/...`). Auth is JWT; `/` and `/docs` are public.
+React 18 with React Router v6. App context lives in the URL (`/apps/:appId/...`) — no app ID in localStorage. Auth is JWT. The landing page (`/`) and docs (`/docs`) are public; all other routes require a valid token.
 
----
-
-## Running Locally
+### Running Locally
 
 **Prerequisites:** Node.js 18+, PostgreSQL 14+, Android Studio (SDK/demo-app only)
 
+#### Server
+
 ```bash
-# Server
-cd server && cp .env.example .env   # DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
-npx prisma migrate deploy && npm run dev   # http://localhost:3000
+cd server
+cp .env.example .env       # fill in DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
+                           # optionally add OPENROUTER_API_KEY for AI Insights
+npx prisma migrate deploy
+npm run dev                # http://localhost:3000
+```
 
-# Portal
-cd portal && npm install && npm run dev    # http://localhost:5173
+#### Portal
 
-# Seed demo data
-cd server && npm run seed -- your@email.com   # ShopMate Pro + FitTrack, 60 days
+```bash
+cd portal
+npm install
+npm run dev                # http://localhost:5173
+```
 
-# Tests
+#### Seed demo data
+
+```bash
+cd server
+npm run seed -- your@email.com   # creates ShopMate Pro + FitTrack with 60 days of data
+```
+
+#### Tests
+
+```bash
 cd server && npx jest --forceExit --runInBand
 ```
 
@@ -469,24 +816,26 @@ erDiagram
 
 ## DB Schema Explained
 
-**`RawEvent`** — every tap from the SDK, kept for 7 days only. Exists solely to feed the nightly aggregation run; never used for classification directly.
+### Why these tables?
 
-**`DailyAggregate`** — one row per feature per day (impressions, interactions, uniqueUsers, interactionRate). The classification job always reads from here, never from raw events.
+**`RawEvent`** is the raw signal — every tap captured by the SDK. It's short-lived (`eventRetentionDays`, default 7 days) because raw events are never used for classification directly; they exist only to feed the next aggregation run. Keeping them longer would grow the table unboundedly with no benefit.
 
-**`WeeklyAggregate`** — rolls up daily rows into 7-day windows. Gives the state machine its key signal (`avgInteractionRate`) at O(features) cost instead of O(events).
+**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users interacted (uniqueUsers), and the resulting interaction rate. This is the first compression step. The classification job never touches `RawEvent` — it always reads from pre-computed aggregates.
 
-**`AppDailyStats`** — DAU stored separately so it's queryable after raw events expire. One row per app per day; makes DAU trend queries instant.
+**`WeeklyAggregate`** rolls up the daily rows into 7-day windows with the key signal the state machine reads: `avgInteractionRate`. Computing this once per night rather than on every query makes feature list loads and classification runs both O(features) instead of O(events).
 
-**`StateTransition`** — append-only log written every time a feature's state changes. Powers the timeline view and lets you diagnose how a feature reached DEAD.
+**`AppDailyStats`** stores DAU separately from feature aggregates. Without it, computing "how many unique users were active today" would require scanning `RawEvent` grouped by `sessionId` — expensive and impossible after the TTL window closes. One row per app per day makes DAU queries instant and retains the metric indefinitely.
 
-**`AppInsight`** — 1-to-1 with `App`. In `nightly` mode the AI summary is stored here at cron time so portal loads are instant; in `on_demand` mode this table is bypassed.
+**`StateTransition`** is an append-only audit log. When classification changes a feature's state, a `StateTransition` row is written rather than simply overwriting `Feature.state`. This preserves the full history — enabling the timeline view in the portal and making it possible to diagnose why a feature reached DEAD.
+
+**`AppInsight`** is a 1-to-1 with `App`. In `nightly` mode the AI summary is computed during the cron run (cost amortized at off-peak time) and stored here; the portal reads a cached row rather than making a real-time LLM call. In `on_demand` mode this table is bypassed.
 
 ### Key design decisions
 
-- **Feature ID is a content hash:** `SHA256(screenName + resourceId)` — the same button is always the same feature, no deduplication needed at ingestion.
-- **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row exists; a string fingerprint instead of a FK avoids a race condition.
-- **Raw events vs. aggregates:** Separate daily/weekly aggregate tables preserve the time-series dimension for trend detection without retaining unbounded raw data.
-- **Per-app thresholds:** DORMANT and DEAD limits live on `App` — a settings screen and a checkout button shouldn't share the same bar.
+- **Separation of raw events and aggregates:** A single running counter per feature would lose the time-series data needed for trend detection. Separate `DailyAggregate` rows preserve the temporal dimension while keeping the table small relative to raw events.
+- **Feature ID is a content hash:** `Feature.id` is `SHA256(screenName + resourceId)` — the fingerprint. This means the same button is always the same feature regardless of when it was first seen or which session reported it. No deduplication step needed at ingestion time.
+- **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row is created (if the SDK sends a batch before the discover call completes). Using a string fingerprint instead of a foreign key avoids a race condition at ingestion.
+- **Thresholds stored on `App`:** DORMANT and DEAD thresholds are per-app rather than global, because a settings screen and a checkout button should not share the same threshold. A settings screen that's tapped once a month may be healthy; a checkout button with the same rate is alarming.
 
 ---
 
