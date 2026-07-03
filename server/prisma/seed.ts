@@ -7,7 +7,7 @@ const prisma = new PrismaClient()
 // ---------- helpers ----------
 
 function fid(screen: string, resource: string) {
-  return crypto.createHash('sha256').update(screen + resource).digest('hex')
+  return crypto.createHash('sha256').update(screen + ':' + resource).digest('hex')
 }
 
 function freshApiKey() {
@@ -197,7 +197,7 @@ async function main() {
 
   // Remove existing seed apps so re-running is safe
   await prisma.app.deleteMany({
-    where: { userId: user.id, name: { in: ['ShopMate Pro', 'FitTrack'] } },
+    where: { userId: user.id, name: { in: ['ShopMate Pro', 'FitTrack', 'TaskFlow', 'NoteSync', 'InvoicePro', 'StaffScheduler'] } },
   })
 
   // ─── App 1: ShopMate Pro ───────────────────────────────────────────────────
@@ -366,6 +366,96 @@ async function main() {
 
   await seedAppDailyStats(fit.id, fitAllRows)
   console.log(`✓ FitTrack — ${fitFeatures.length} features`)
+
+  // ─── App 3: TaskFlow ──────────────────────────────────────────────────────
+  const taskFlowKey = freshApiKey()
+  const taskFlow = await prisma.app.create({
+    data: {
+      name: 'TaskFlow',
+      packageName: 'com.featurepulse.demo',
+      apiKey: taskFlowKey,
+      apiKeyHash: taskFlowKey,
+      userId: user.id,
+      createdAt: daysAgo(61),
+    },
+  })
+
+  const taskFlowFeatures: Array<{
+    screen: string; resource: string; state: string
+    lastInteraction: Date | null; firstSeen: Date
+  }> = [
+    { screen: 'TaskListActivity',   resource: 'btn_create_task',      state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'TaskListActivity',   resource: 'btn_search',           state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(59) },
+    { screen: 'TaskListActivity',   resource: 'btn_filter',           state: 'DECLINING', lastInteraction: daysAgo(2),  firstSeen: daysAgo(57) },
+    { screen: 'TaskListActivity',   resource: 'btn_sort',             state: 'DORMANT',   lastInteraction: daysAgo(18), firstSeen: daysAgo(54) },
+    { screen: 'TaskDetailActivity', resource: 'btn_complete',         state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(58) },
+    { screen: 'TaskDetailActivity', resource: 'btn_set_priority',     state: 'DECLINING', lastInteraction: daysAgo(3),  firstSeen: daysAgo(57) },
+    { screen: 'TaskDetailActivity', resource: 'btn_set_reminder',     state: 'DORMANT',   lastInteraction: daysAgo(20), firstSeen: daysAgo(54) },
+    { screen: 'TaskDetailActivity', resource: 'btn_share_task',       state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'TaskDetailActivity', resource: 'btn_attach_file',      state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(55) },
+    { screen: 'ProjectActivity',    resource: 'btn_new_project',      state: 'THRIVING',  lastInteraction: daysAgo(0),  firstSeen: daysAgo(56) },
+    { screen: 'ProjectActivity',    resource: 'btn_share_project',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(54) },
+    { screen: 'ProjectActivity',    resource: 'btn_export_tasks',     state: 'DORMANT',   lastInteraction: daysAgo(22), firstSeen: daysAgo(53) },
+    { screen: 'SettingsActivity',   resource: 'toggle_notifications', state: 'THRIVING',  lastInteraction: daysAgo(1),  firstSeen: daysAgo(55) },
+    { screen: 'SettingsActivity',   resource: 'toggle_dark_mode',     state: 'DECLINING', lastInteraction: daysAgo(4),  firstSeen: daysAgo(54) },
+    { screen: 'SettingsActivity',   resource: 'btn_sync_calendar',    state: 'DEAD',      lastInteraction: null,        firstSeen: daysAgo(52) },
+  ]
+
+  const taskFlowAllRows: AggRow[] = []
+
+  for (const f of taskFlowFeatures) {
+    const id = fid(f.screen, f.resource)
+    await prisma.feature.create({
+      data: {
+        id,
+        appId: taskFlow.id,
+        elementType: 'View',
+        resourceName: f.resource,
+        screenName: f.screen,
+        state: f.state,
+        firstSeen: f.firstSeen,
+        lastInteraction: f.lastInteraction,
+      },
+    })
+
+    const aggFn = f.state === 'THRIVING' ? thrivingAggregates
+      : f.state === 'DECLINING' ? decliningAggregates
+      : f.state === 'DORMANT'   ? dormantAggregates
+      : deadAggregates
+
+    const rows = aggFn(id, taskFlow.id)
+    await prisma.dailyAggregate.createMany({ data: rows })
+    taskFlowAllRows.push(...rows)
+    await seedWeeklyAggregates(id, rows)
+
+    if (f.state === 'THRIVING') {
+      await prisma.stateTransition.create({ data: { featureId: id, oldState: null, newState: 'THRIVING', changedAt: f.firstSeen, reason: 'Feature first seen' } })
+    } else if (f.state === 'DECLINING') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,       newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING', newState: 'DECLINING', changedAt: daysAgo(22), reason: 'Interaction rate fell below 2% for 7 days' },
+      ]})
+    } else if (f.state === 'DORMANT') {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(32), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(16), reason: 'Interaction rate below 1% for 14 days' },
+      ]})
+    } else {
+      await prisma.stateTransition.createMany({ data: [
+        { featureId: id, oldState: null,        newState: 'THRIVING',  changedAt: f.firstSeen, reason: 'Feature first seen' },
+        { featureId: id, oldState: 'THRIVING',  newState: 'DECLINING', changedAt: daysAgo(45), reason: 'Interaction rate fell below 2% for 7 days' },
+        { featureId: id, oldState: 'DECLINING', newState: 'DORMANT',   changedAt: daysAgo(33), reason: 'Interaction rate below 1% for 14 days' },
+        { featureId: id, oldState: 'DORMANT',   newState: 'DEAD',      changedAt: daysAgo(5),  reason: 'Zero interactions for 30 days' },
+      ]})
+    }
+  }
+
+  await seedAppDailyStats(taskFlow.id, taskFlowAllRows)
+  console.log(`✓ TaskFlow — ${taskFlowFeatures.length} features`)
+  console.log(`  TaskFlow apiKey: ${taskFlowKey}`)
+  console.log(`  TaskFlow appId:  ${taskFlow.id}`)
+
   console.log('Seed complete.')
 }
 
