@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- btn_share_project -->
+    <item
+        android:id="@+id/btn_share_project"
+        android:title="Share Project"
+        app:showAsAction="never" />
+
+    <!-- btn_export_tasks -->
+    <item
+        android:id="@+id/btn_export_tasks"
+        android:title="Export Tasks"
+        app:showAsAction="never" />
+</menu>
