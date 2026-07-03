@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { isLoggedIn, clearToken } from '../api/client'
 
 const SECTIONS = [
@@ -8,42 +8,310 @@ const SECTIONS = [
   { id: 'how-it-works',    label: 'How It Works'    },
   { id: 'analytics',       label: 'Analytics'       },
   { id: 'api-reference',   label: 'API Reference'   },
-  { id: 'screenshots',     label: 'Screenshots'     },
 ]
 
-const ENDPOINTS = [
+type EndpointDetails = {
+  description?: string
+  queryParams?: string
+  request?: string
+  response: string
+  errors?: string
+}
+
+type Endpoint = {
+  method: string
+  path: string
+  auth: string
+  desc: string
+  details?: EndpointDetails
+}
+
+const ENDPOINTS: Endpoint[] = [
   // Auth
-  { method: 'POST',   path: '/auth/register',                        auth: 'None',    desc: 'Create account' },
-  { method: 'POST',   path: '/auth/login',                           auth: 'None',    desc: 'Login — returns JWT + app list' },
-  { method: 'PATCH',  path: '/auth/me/password',                     auth: 'JWT',     desc: 'Change password' },
-  { method: 'DELETE', path: '/auth/me',                              auth: 'JWT',     desc: 'Delete account and all apps (cascade)' },
+  {
+    method: 'POST', path: '/auth/register', auth: 'None', desc: 'Create account',
+    details: {
+      description: 'Creates a new user account. No app is created automatically.',
+      request: `{ "email": "user@example.com", "password": "secret123" }`,
+      response: `{ "token": "<jwt>" }`,
+      errors: '400 email already registered · 422 validation error',
+    },
+  },
+  {
+    method: 'POST', path: '/auth/login', auth: 'None', desc: 'Login — returns JWT + app list',
+    details: {
+      request: `{ "email": "user@example.com", "password": "secret123" }`,
+      response: `{
+  "token": "<jwt>",
+  "apps": [{ "id": "...", "name": "My App", "apiKey": "fp_..." }]
+}`,
+      errors: '401 invalid credentials',
+    },
+  },
+  {
+    method: 'PATCH', path: '/auth/me/password', auth: 'JWT', desc: 'Change password',
+    details: {
+      request: `{ "currentPassword": "old", "newPassword": "new123" }`,
+      response: `{ "message": "Password updated" }`,
+      errors: '401 wrong current password',
+    },
+  },
+  {
+    method: 'DELETE', path: '/auth/me', auth: 'JWT', desc: 'Delete account and all apps (cascade)',
+    details: {
+      description: 'Deletes account and cascades all apps, features, events, and aggregates.',
+      response: '204 No Content',
+    },
+  },
   // Apps
-  { method: 'GET',    path: '/apps',                                 auth: 'JWT',     desc: 'List apps for authenticated user' },
-  { method: 'POST',   path: '/apps',                                 auth: 'JWT',     desc: 'Create app — returns apiKey' },
-  { method: 'PATCH',  path: '/apps/:appId',                          auth: 'JWT',     desc: 'Update name, thresholds, retention, AI settings' },
-  { method: 'DELETE', path: '/apps/:appId',                          auth: 'JWT',     desc: 'Delete app and all its data' },
-  { method: 'POST',   path: '/apps/:appId/rotate-key',               auth: 'JWT',     desc: 'Rotate API key — old key invalidated immediately' },
-  { method: 'GET',    path: '/apps/config?appId=<id>',               auth: 'None',    desc: 'SDK — fetch remote config (sync interval, sampling rate)' },
-  { method: 'PUT',    path: '/apps/:appId/config',                   auth: 'JWT',     desc: 'Update remote SDK config (sync interval, sampling rate)' },
+  {
+    method: 'GET', path: '/apps', auth: 'JWT', desc: 'List apps for authenticated user',
+    details: {
+      response: `[{
+  "id": "clx...",
+  "name": "My App",
+  "packageName": "com.example.myapp",
+  "apiKey": "fp_...",
+  "dormantThresholdDays": 14,
+  "deadThresholdDays": 30,
+  "eventRetentionDays": 7,
+  "aiInsightsEnabled": false,
+  "aiInsightsMode": "nightly"
+}]`,
+    },
+  },
+  {
+    method: 'POST', path: '/apps', auth: 'JWT', desc: 'Create app — returns apiKey',
+    details: {
+      description: 'apiKey is returned only on creation — it cannot be retrieved again.',
+      request: `{ "name": "My App", "packageName": "com.example.myapp" }`,
+      response: `{ "id": "clx...", "name": "My App", "apiKey": "fp_abc123..." }`,
+      errors: '400 missing name',
+    },
+  },
+  {
+    method: 'PATCH', path: '/apps/:appId', auth: 'JWT', desc: 'Update name, thresholds, retention, AI settings',
+    details: {
+      description: 'All fields optional.',
+      request: `{
+  "name": "New Name",
+  "dormantThresholdDays": 21,
+  "deadThresholdDays": 45,
+  "eventRetentionDays": 14,
+  "aiInsightsEnabled": true,
+  "aiInsightsMode": "on_demand"
+}`,
+      response: 'Updated App object',
+      errors: '403 not owner · 404 not found',
+    },
+  },
+  {
+    method: 'DELETE', path: '/apps/:appId', auth: 'JWT', desc: 'Delete app and all its data',
+    details: {
+      response: '204 No Content',
+      errors: '403 not owner',
+    },
+  },
+  {
+    method: 'POST', path: '/apps/:appId/rotate-key', auth: 'JWT', desc: 'Rotate API key — old key invalidated immediately',
+    details: {
+      response: `{ "apiKey": "fp_newkey..." }`,
+    },
+  },
+  {
+    method: 'GET', path: '/apps/config?appId=<id>', auth: 'None', desc: 'SDK — fetch remote config (sync interval, sampling rate)',
+    details: {
+      description: 'SDK polls this endpoint for remote configuration.',
+      response: `{
+  "enabled": true,
+  "syncIntervalMs": 1800000,
+  "batchSize": 500,
+  "minImpressionMs": 1000,
+  "excludeScreens": [],
+  "samplingRate": 1.0,
+  "sdkMinVersion": "1.0.0"
+}`,
+    },
+  },
+  {
+    method: 'PUT', path: '/apps/:appId/config', auth: 'JWT', desc: 'Update remote SDK config (sync interval, sampling rate)',
+    details: {
+      request: `{ "syncIntervalMinutes": 15, "samplingRate": 0.5 }`,
+      response: 'Updated config object',
+    },
+  },
   // Dashboard
-  { method: 'GET',    path: '/apps/:appId/dashboard',                auth: 'JWT',     desc: 'Feature counts + 10 most recent state transitions' },
-  { method: 'GET',    path: '/apps/:appId/dead',                     auth: 'JWT',     desc: 'List all DEAD features' },
-  { method: 'GET',    path: '/apps/:appId/declining',                auth: 'JWT',     desc: 'List all DECLINING features' },
-  { method: 'GET',    path: '/apps/:appId/transitions',              auth: 'JWT',     desc: 'Paginated state-transition log' },
-  { method: 'GET',    path: '/apps/:appId/trend',                    auth: 'JWT',     desc: 'Daily interaction-rate trend (last N days)' },
+  {
+    method: 'GET', path: '/apps/:appId/dashboard', auth: 'JWT', desc: 'Feature counts + 10 most recent state transitions',
+    details: {
+      response: `{
+  "counts": { "TOTAL": 22, "THRIVING": 12, "DECLINING": 3, "DORMANT": 5, "DEAD": 2 },
+  "recentTransitions": [{
+    "featureId": "...",
+    "resourceName": "btn_share",
+    "oldState": "DORMANT",
+    "newState": "DEAD",
+    "changedAt": "2026-06-30T02:00:00Z"
+  }]
+}`,
+    },
+  },
+  {
+    method: 'GET', path: '/apps/:appId/dead', auth: 'JWT', desc: 'List all DEAD features',
+    details: {
+      description: 'Uses (appId, state) index — target <5 ms.',
+      response: 'Array of Feature objects',
+    },
+  },
+  {
+    method: 'GET', path: '/apps/:appId/declining', auth: 'JWT', desc: 'List all DECLINING features',
+    details: {
+      response: 'Array of Feature objects',
+    },
+  },
+  {
+    method: 'GET', path: '/apps/:appId/transitions', auth: 'JWT', desc: 'Paginated state-transition log',
+    details: {
+      queryParams: 'page · limit',
+      response: `{ "data": [...], "pagination": { "page": 1, "limit": 20, "total": 42 } }`,
+    },
+  },
+  {
+    method: 'GET', path: '/apps/:appId/trend', auth: 'JWT', desc: 'Daily interaction-rate trend (last N days)',
+    details: {
+      queryParams: 'days (default 30)',
+      response: `[{ "date": "2026-06-29", "avgInteractionRate": 0.047 }]`,
+    },
+  },
   // Analytics & insights
-  { method: 'GET',    path: '/apps/:appId/analytics',                auth: 'JWT',     desc: 'Per-screen stats, declining features, reach percentages' },
-  { method: 'GET',    path: '/apps/:appId/insights',                 auth: 'JWT',     desc: 'AI health summary + action bullets (requires AI Insights enabled)' },
+  {
+    method: 'GET', path: '/apps/:appId/analytics', auth: 'JWT', desc: 'Per-screen stats, declining features, reach percentages',
+    details: {
+      response: `{
+  "screenBreakdown": [
+    { "screenName": "MainActivity", "total": 22, "thriving": 18, "declining": 2, "dormant": 1, "dead": 1, "healthPct": 82 }
+  ],
+  "topDeclining": [
+    { "resourceName": "btn_share", "screenName": "MainActivity", "state": "DECLINING", "wowChangePct": 35 }
+  ],
+  "rateHistogram": [
+    { "bucket": "0-10%", "count": 5 },
+    { "bucket": "10-30%", "count": 8 }
+  ],
+  "featureReach": [
+    { "resourceName": "btn_checkout", "screenName": "MainActivity", "reachPct": 34 }
+  ],
+  "dauTrend": [{ "date": "2026-06-29", "dailyActiveUsers": 1240 }]
+}`,
+    },
+  },
+  {
+    method: 'GET', path: '/apps/:appId/insights', auth: 'JWT', desc: 'AI health summary + action bullets (requires AI Insights enabled)',
+    details: {
+      response: `{
+  "summary": "Your app's engagement dropped 18% this week...",
+  "bullets": ["Remove btn_share — 0 interactions in 45 days", "..."],
+  "generatedAt": "2026-06-30T02:00:00Z"
+}`,
+      errors: '404 AI Insights not enabled · 503 OpenRouter unavailable',
+    },
+  },
   // Features
-  { method: 'GET',    path: '/apps/:appId/features',                 auth: 'JWT',     desc: 'Paginated feature list (filter by state, sort)' },
-  { method: 'GET',    path: '/apps/:appId/export',                   auth: 'JWT',     desc: 'Export features as CSV or JSON' },
-  { method: 'GET',    path: '/features/:featureId',                  auth: 'JWT',     desc: 'Feature detail' },
-  { method: 'GET',    path: '/features/:featureId/timeline',         auth: 'JWT',     desc: 'Feature state-change timeline' },
-  { method: 'PATCH',  path: '/features/:featureId/ignore',           auth: 'JWT',     desc: 'Mark feature as ignored (excluded from classification)' },
+  {
+    method: 'GET', path: '/apps/:appId/features', auth: 'JWT', desc: 'Paginated feature list (filter by state, sort)',
+    details: {
+      queryParams: 'state (THRIVING|DECLINING|DORMANT|DEAD) · sort (lastInteraction|interactionRate) · page · limit',
+      response: `{
+  "data": [{
+    "id": "...",
+    "screenName": "MainActivity",
+    "resourceName": "btn_checkout",
+    "elementType": "Button",
+    "state": "DEAD",
+    "isIgnored": false,
+    "firstSeen": "2026-05-01T00:00:00Z",
+    "lastInteraction": null,
+    "daysSinceLastUse": null
+  }],
+  "pagination": { "page": 1, "limit": 20, "total": 42 }
+}`,
+    },
+  },
+  {
+    method: 'GET', path: '/apps/:appId/export', auth: 'JWT', desc: 'Export features as CSV or JSON',
+    details: {
+      queryParams: 'format (csv|json)',
+      response: 'CSV file or JSON array with appropriate Content-Type header',
+    },
+  },
+  {
+    method: 'GET', path: '/features/:featureId', auth: 'JWT', desc: 'Feature detail',
+    details: {
+      response: 'Feature object + { "daysSinceLastUse": 12 } (null if never interacted)',
+    },
+  },
+  {
+    method: 'GET', path: '/features/:featureId/timeline', auth: 'JWT', desc: 'Feature state-change timeline',
+    details: {
+      queryParams: 'days (default 30)',
+      response: `[{
+  "featureId": "sha256...",
+  "date": "2026-06-29T00:00:00.000Z",
+  "impressions": 340,
+  "interactions": 12,
+  "uniqueUsers": 9,
+  "interactionRate": 0.035
+}]`,
+    },
+  },
+  {
+    method: 'PATCH', path: '/features/:featureId/ignore', auth: 'JWT', desc: 'Mark feature as ignored (excluded from classification)',
+    details: {
+      request: `{ "ignore": true }`,
+      response: `{ "id": "...", "isIgnored": true }`,
+    },
+  },
   // Cron & SDK
-  { method: 'POST',   path: '/cron/trigger',                         auth: 'JWT',     desc: 'Manually trigger nightly classification run' },
-  { method: 'POST',   path: '/events/batch',                         auth: 'API Key', desc: 'SDK — ingest a batch of interaction events' },
-  { method: 'POST',   path: '/events/discover',                      auth: 'API Key', desc: 'SDK — register newly discovered UI features' },
+  {
+    method: 'POST', path: '/cron/trigger', auth: 'JWT', desc: 'Manually trigger nightly classification run',
+    details: {
+      response: `{ "ok": true, "message": "Aggregation complete" }`,
+      errors: '401 JWT required',
+    },
+  },
+  {
+    method: 'POST', path: '/events/batch', auth: 'API Key', desc: 'SDK — ingest a batch of interaction events',
+    details: {
+      description: 'Called by WorkManager every 30 min. timestamp is unix milliseconds (integer), not ISO string.',
+      request: `{
+  "appId": "clx...",
+  "events": [{
+    "eventId": "550e8400-e29b-41d4-a716-446655440000",
+    "featureId": "sha256...",
+    "eventType": "TAP",
+    "timestamp": 1751284500000,
+    "sessionId": "sess_abc"
+  }]
+}`,
+      response: `{ "accepted": 47, "rejected": 0, "errors": [], "quotaExceeded": false }`,
+      errors: '401 invalid API key · 422 schema validation failure · 429 rate limit exceeded',
+    },
+  },
+  {
+    method: 'POST', path: '/events/discover', auth: 'API Key', desc: 'SDK — register newly discovered UI features',
+    details: {
+      request: `{
+  "features": [{
+    "featureId": "sha256...",
+    "screenName": "MainActivity",
+    "resourceName": "btn_checkout",
+    "elementType": "Button",
+    "hierarchyPath": "root/frame/btn_checkout"
+  }]
+}`,
+      response: `{ "registered": 3, "errors": [] }`,
+    },
+  },
 ]
 
 const METHOD_COLORS: Record<string, string> = {
@@ -51,6 +319,7 @@ const METHOD_COLORS: Record<string, string> = {
   POST:   'bg-green-50 text-green-700 border-green-200',
   PATCH:  'bg-yellow-50 text-yellow-700 border-yellow-200',
   DELETE: 'bg-red-50 text-red-700 border-red-200',
+  PUT:    'bg-orange-50 text-orange-700 border-orange-200',
 }
 
 function Pre({ children }: { children: string }) {
@@ -79,50 +348,43 @@ const ANALYTICS_METRICS = [
   {
     name: 'Interaction Rate',
     badge: 'Per feature · daily',
-    desc: 'interactions ÷ impressions for a given day. The core signal used for classification.',
     detail: 'A rate of 0.05 means 5% of sessions where the feature was visible resulted in a tap. Values below 0.01 sustained for 14+ days trigger a DORMANT classification.',
   },
   {
     name: 'Week-over-Week Change',
     badge: 'Per feature · weekly',
-    desc: 'Percentage change in interaction rate vs. the previous 7-day window.',
     detail: 'Used to detect DECLINING features before they go DORMANT. A −30% WoW change over two consecutive weeks is a strong DECLINING signal. Computed from WeeklyAggregate, not raw events.',
   },
   {
     name: 'Reach %',
     badge: 'Per feature · daily',
-    desc: 'Unique users who interacted with the feature ÷ DAU.',
     detail: 'Shows how broadly a feature is used across your user base, not just total tap count. A feature tapped 1000 times by 10 power users has very different health than one tapped 1000 times by 1000 users.',
   },
   {
     name: 'Per-Screen Stats',
     badge: 'Per screen · daily',
-    desc: 'Impressions, interactions, and average interaction rate grouped by screen name.',
     detail: 'Identifies which screens drive engagement vs. which are visited but ignored. Useful for prioritizing which screens to audit for dead features.',
   },
   {
     name: 'Daily Active Users (DAU)',
     badge: 'Per app · daily',
-    desc: 'Unique session count per day.',
     detail: 'Used as the denominator for Reach % and as context for interpreting raw interaction counts. Stored in AppDailyStats — one row per app per day.',
   },
   {
     name: 'Daily Trend',
     badge: 'Per app · last N days',
-    desc: 'Average interaction rate across all features per day.',
     detail: 'Shows overall engagement health over time. A drop in the trend line often precedes a wave of DORMANT/DEAD classifications. Available via GET /apps/:appId/trend.',
   },
   {
     name: 'AI Insights',
     badge: 'Per app · optional',
-    desc: 'Natural-language health summary and 3–5 action bullets powered by Gemma via OpenRouter.',
     detail: 'Available in two modes: nightly (pre-computed by cron, instant load) or on-demand (fresh on each Analytics page visit). Requires OPENROUTER_API_KEY on the server — never exposed to the portal.',
   },
 ]
 
 export default function LandingDocs() {
   const [activeId, setActiveId] = useState('overview')
-  const [expandedMetric, setExpandedMetric] = useState<string | null>(null)
+  const [expandedEndpoint, setExpandedEndpoint] = useState<number | null>(null)
   const loggedIn = isLoggedIn()
 
   useEffect(() => {
@@ -151,7 +413,7 @@ export default function LandingDocs() {
             <div className="flex-shrink-0 overflow-hidden" style={{ width: 26, height: 26, borderRadius: 7 }}>
               <img src="/icon.png" alt="FeaturePulse" style={{ width: 26, height: 26, objectFit: 'cover' }} />
             </div>
-            <span className="text-slate-900 font-extrabold" style={{ fontSize: 14, letterSpacing: '-0.3px' }}>SDK Docs</span>
+            <span className="text-slate-900 font-extrabold" style={{ fontSize: 14, letterSpacing: '-0.3px' }}>Documentation</span>
           </div>
           <div className="flex items-center gap-3">
             <a href="/" className="text-slate-500 font-medium hover:text-slate-800 no-underline transition-colors" style={{ fontSize: 13 }}>
@@ -447,39 +709,18 @@ export default function LandingDocs() {
                 The Analytics page aggregates all collected data into actionable metrics. Available via <code className="bg-slate-100 px-1 rounded font-mono text-xs">GET /apps/:appId/analytics</code>.
               </p>
               <div className="flex flex-col gap-2">
-                {ANALYTICS_METRICS.map(({ name, badge, detail }) => {
-                  const open = expandedMetric === name
-                  return (
-                    <div
-                      key={name}
-                      className="bg-white rounded-xl border border-slate-200 overflow-hidden transition-shadow hover:shadow-sm"
-                    >
-                      {/* Always-visible header — click to expand screenshot */}
-                      <button
-                        onClick={() => setExpandedMetric(open ? null : name)}
-                        className="w-full text-left flex items-start justify-between gap-3 p-4"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-                      >
-                        <div className="flex flex-col gap-1.5 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-slate-900 font-semibold" style={{ fontSize: 13 }}>{name}</p>
-                            <span className="bg-slate-100 text-slate-400 rounded px-2 py-px font-mono flex-shrink-0" style={{ fontSize: 10 }}>{badge}</span>
-                          </div>
-                          <p className="text-slate-500 text-left" style={{ fontSize: 13, lineHeight: 1.6 }}>{detail}</p>
-                        </div>
-                        <span className="text-slate-400 flex-shrink-0 mt-0.5 transition-transform duration-200" style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)', fontSize: 18, lineHeight: 1 }}>⌄</span>
-                      </button>
-                      {/* Expandable screenshot */}
-                      <div style={{ maxHeight: open ? 200 : 0, overflow: 'hidden', transition: 'max-height 0.3s ease' }}>
-                        <div className="px-4 pb-4">
-                          <div className="bg-slate-50 border border-dashed border-slate-200 rounded-lg flex items-center justify-center" style={{ height: 120 }}>
-                            <p className="text-slate-300 font-medium" style={{ fontSize: 12 }}>Screenshot coming soon</p>
-                          </div>
-                        </div>
-                      </div>
+                {ANALYTICS_METRICS.map(({ name, badge, detail }) => (
+                  <div
+                    key={name}
+                    className="bg-white rounded-xl border border-slate-200 p-4"
+                  >
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <p className="text-slate-900 font-semibold" style={{ fontSize: 13 }}>{name}</p>
+                      <span className="bg-slate-100 text-slate-400 rounded px-2 py-px font-mono flex-shrink-0" style={{ fontSize: 10 }}>{badge}</span>
                     </div>
-                  )
-                })}
+                    <p className="text-slate-500" style={{ fontSize: 13, lineHeight: 1.6 }}>{detail}</p>
+                  </div>
+                ))}
               </div>
             </Section>
 
@@ -491,6 +732,8 @@ export default function LandingDocs() {
                 JWT auth: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">Authorization: Bearer &lt;token&gt;</code>
                 &nbsp;·&nbsp;
                 API key auth: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">X-API-Key: fp_&lt;key&gt;</code>
+                &nbsp;·&nbsp;
+                <span className="text-slate-400">Click any row to expand details</span>
               </p>
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <table className="w-full" style={{ borderCollapse: 'collapse' }}>
@@ -504,38 +747,81 @@ export default function LandingDocs() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ENDPOINTS.map((e, i) => (
-                      <tr key={i} className="border-b border-slate-50 last:border-none hover:bg-slate-50 transition-colors">
-                        <td style={{ padding: '10px 16px' }}>
-                          <span className={`inline-block font-bold border rounded px-1.5 py-px font-mono ${METHOD_COLORS[e.method]}`} style={{ fontSize: 10 }}>
-                            {e.method}
-                          </span>
-                        </td>
-                        <td className="font-mono text-slate-700" style={{ padding: '10px 16px', fontSize: 11.5 }}>
-                          {e.path}
-                        </td>
-                        <td style={{ padding: '10px 16px' }}>
-                          <span className={`text-xs font-semibold ${
-                            e.auth === 'JWT'     ? 'text-indigo-600' :
-                            e.auth === 'API Key' ? 'text-emerald-600' : 'text-slate-400'
-                          }`}>
-                            {e.auth}
-                          </span>
-                        </td>
-                        <td className="text-slate-600" style={{ padding: '10px 16px', fontSize: 13 }}>
-                          {e.desc}
-                        </td>
-                      </tr>
-                    ))}
+                    {ENDPOINTS.map((e, i) => {
+                      const open = expandedEndpoint === i
+                      const hasDetails = !!e.details
+                      return (
+                        <Fragment key={i}>
+                          <tr
+                            onClick={() => hasDetails && setExpandedEndpoint(open ? null : i)}
+                            className={`border-b border-slate-50 last:border-none transition-colors ${hasDetails ? 'cursor-pointer hover:bg-slate-50' : ''} ${open ? 'bg-indigo-50/40' : ''}`}
+                          >
+                            <td style={{ padding: '10px 16px' }}>
+                              <span className={`inline-block font-bold border rounded px-1.5 py-px font-mono ${METHOD_COLORS[e.method] ?? 'bg-slate-50 text-slate-600 border-slate-200'}`} style={{ fontSize: 10 }}>
+                                {e.method}
+                              </span>
+                            </td>
+                            <td className="font-mono text-slate-700" style={{ padding: '10px 16px', fontSize: 11.5 }}>
+                              {e.path}
+                            </td>
+                            <td style={{ padding: '10px 16px' }}>
+                              <span className={`text-xs font-semibold ${
+                                e.auth === 'JWT'     ? 'text-indigo-600' :
+                                e.auth === 'API Key' ? 'text-emerald-600' : 'text-slate-400'
+                              }`}>
+                                {e.auth}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 16px' }}>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-600" style={{ fontSize: 13 }}>{e.desc}</span>
+                                {hasDetails && (
+                                  <span className="text-slate-300 flex-shrink-0 transition-transform duration-200" style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)', fontSize: 14, lineHeight: 1 }}>⌄</span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                          {open && e.details && (
+                            <tr key={`${i}-detail`} className="bg-slate-50 border-b border-slate-100">
+                              <td colSpan={4} style={{ padding: '16px 20px 20px 20px' }}>
+                                <div className="flex flex-col gap-3">
+                                  {e.details.description && (
+                                    <p className="text-slate-500" style={{ fontSize: 12.5, lineHeight: 1.6 }}>{e.details.description}</p>
+                                  )}
+                                  {e.details.queryParams && (
+                                    <div>
+                                      <p className="text-slate-400 font-semibold uppercase mb-1" style={{ fontSize: 10, letterSpacing: '0.07em' }}>Query params</p>
+                                      <code className="bg-slate-100 text-slate-600 rounded px-2 py-1 font-mono" style={{ fontSize: 11.5 }}>{e.details.queryParams}</code>
+                                    </div>
+                                  )}
+                                  {e.details.request && (
+                                    <div>
+                                      <p className="text-slate-400 font-semibold uppercase mb-1.5" style={{ fontSize: 10, letterSpacing: '0.07em' }}>Request body</p>
+                                      <Pre>{e.details.request}</Pre>
+                                    </div>
+                                  )}
+                                  <div>
+                                    <p className="text-slate-400 font-semibold uppercase mb-1.5" style={{ fontSize: 10, letterSpacing: '0.07em' }}>Response</p>
+                                    {e.details.response.startsWith('{') || e.details.response.startsWith('[')
+                                      ? <Pre>{e.details.response}</Pre>
+                                      : <code className="bg-slate-100 text-slate-600 rounded px-2 py-1 font-mono" style={{ fontSize: 11.5 }}>{e.details.response}</code>
+                                    }
+                                  </div>
+                                  {e.details.errors && (
+                                    <div>
+                                      <p className="text-slate-400 font-semibold uppercase mb-1" style={{ fontSize: 10, letterSpacing: '0.07em' }}>Errors</p>
+                                      <p className="text-red-500 font-mono" style={{ fontSize: 11.5 }}>{e.details.errors}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      )
+                    })}
                   </tbody>
                 </table>
-              </div>
-            </Section>
-
-            <Section id="screenshots" title="Screenshots">
-              <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl p-16 text-center">
-                <p className="text-slate-400 font-semibold" style={{ fontSize: 14 }}>Screenshots coming soon</p>
-                <p className="text-slate-300 mt-1" style={{ fontSize: 12 }}>Dashboard, Features list, Analytics, and SDK demo app</p>
               </div>
             </Section>
 

@@ -27,22 +27,19 @@
       "Bash(ls ~/.claude/CLAUDE.md 2>/dev/null && echo \"exists\" || echo \"not found\")",
       "Read(//Users/tamaraloni/.claude/**)",
       "Bash(claude --version)",
-      "Read(//Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/server/**)",
-      "Bash(cp /Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/server/.env /Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/.claude/worktrees/multi-app-accounts/server/.env)",
-      "Bash(DATABASE_URL=\"postgresql://postgres:featurepulse123@localhost:5432/featurepulse\" npx jest --forceExit)",
-      "Bash(DATABASE_URL=\"postgresql://postgres:featurepulse123@localhost:5432/featurepulse\" npx jest --testPathPattern=\"routes\" --forceExit)",
-      "Bash(node -e ' *)",
-      "Bash(psql postgresql://postgres:featurepulse123@localhost:5432/featurepulse -c ' *)",
-      "Bash(which psql *)",
-      "Read(//opt/homebrew/bin/**)",
-      "Bash(\"/Applications/pgAdmin 4.app/Contents/SharedSupport/psql\" --version)",
-      "Bash(\"/Applications/pgAdmin 4.app/Contents/SharedSupport/psql\" \"postgresql://postgres:featurepulse123@localhost:5432/featurepulse\" -c \"SELECT id, name, \\\\\"userId\\\\\" FROM \\\\\"App\\\\\" WHERE \\\\\"userId\\\\\" IS NULL;\")",
-      "Bash(cd /Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/.claire/worktrees/multi-app-accounts/server && npx jest --forceExit 2>&1 | tail -20)",
-      "Read(//Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/.claire/worktrees/multi-app-accounts/**)"
+      "Bash(lsof -ti:3000)",
+      "Bash(xargs kill -9)",
+      "Bash(lsof -ti:5173)",
+      "Read(//Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/**)",
+      "Bash(cat)",
+      "Read(//tmp/**)",
+      "Bash(node /tmp/check_nan.js)",
+      "Bash(cat > *)"
     ],
     "additionalDirectories": [
       "/Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/docs/superpowers/specs",
-      "/Users/tamaraloni/.claude"
+      "/Users/tamaraloni/.claude",
+      "/tmp"
     ]
   }
 }
