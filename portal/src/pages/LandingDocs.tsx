@@ -408,7 +408,7 @@ export default function LandingDocs() {
 
       {/* ── Top nav ── */}
       <header className="sticky top-0 z-50 bg-white border-b border-slate-200" style={{ height: 56 }}>
-        <div className="flex items-center justify-between h-full" style={{ padding: '0 32px' }}>
+        <div className="flex items-center justify-between h-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <div className="flex-shrink-0 overflow-hidden" style={{ width: 26, height: 26, borderRadius: 7 }}>
               <img src="/icon.png" alt="FeaturePulse" style={{ width: 26, height: 26, objectFit: 'cover' }} />
@@ -445,7 +445,7 @@ export default function LandingDocs() {
       </header>
 
       {/* ── Main docs area ── */}
-      <div style={{ padding: '32px 0 80px 0' }}>
+      <div className="pt-6 sm:pt-8 pb-20">
         <div style={{ display: 'flex', gap: 0 }}>
 
           {/* Spacer — matches fixed sidebar left + width + gap to content */}
@@ -493,7 +493,7 @@ export default function LandingDocs() {
           </aside>
 
           {/* Content — left-anchored with padding for breathing room */}
-          <div style={{ flex: 1, minWidth: 0, paddingRight: 60, paddingLeft: 200 }}>
+          <div className="flex-1 min-w-0 px-4 sm:px-6 lg:pr-[60px] lg:pl-[200px]">
           <div style={{ width: '100%', maxWidth: 860 }}>
 
             <Section id="overview" title="Overview">
@@ -735,8 +735,8 @@ export default function LandingDocs() {
                 &nbsp;·&nbsp;
                 <span className="text-slate-400">Click any row to expand details</span>
               </p>
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+              <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+                <table className="w-full" style={{ borderCollapse: 'collapse', minWidth: 640 }}>
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-100">
                       {['Method', 'Path', 'Auth', 'Description'].map(h => (
@@ -831,8 +831,8 @@ export default function LandingDocs() {
       </div>
 
       {/* ── Footer ── */}
-      <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-100 bg-slate-50/95 backdrop-blur-sm" style={{ padding: '12px 32px' }}>
-        <div className="flex items-center justify-between" style={{ fontSize: 12 }}>
+      <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-100 bg-slate-50/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between" style={{ fontSize: 12 }}>
           <div className="flex items-center gap-2">
             <div className="flex-shrink-0 overflow-hidden" style={{ width: 20, height: 20, borderRadius: 5 }}>
               <img src="/icon.png" alt="" style={{ width: 20, height: 20, objectFit: 'cover' }} />
