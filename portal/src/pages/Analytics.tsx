@@ -129,6 +129,8 @@ export default function Analytics() {
                 data={data.dauTrend.map(r => r.dailyActiveUsers)}
                 color={COLORS.indigo}
                 heightClassName="h-[140px] sm:h-[160px]"
+                unit=""
+                tooltipLabel="daily active users"
               />
             ) : (
               <p className="text-center text-slate-400 py-8" style={{ fontSize: 13 }}>No data yet — run cron first</p>

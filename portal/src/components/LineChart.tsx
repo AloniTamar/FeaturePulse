@@ -7,49 +7,56 @@ interface Props {
   data: number[]
   color?: string
   heightClassName?: string
+  /** Appended to axis ticks and the tooltip value, e.g. '%' or '' for a raw count. */
+  unit?: string
+  /** Trailing label in the tooltip, e.g. 'interaction rate' or 'daily active users'. */
+  tooltipLabel?: string
 }
 
-const BASE_OPTIONS: ChartOptions<'line'> = {
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: { intersect: false, mode: 'index' },
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: '#0F172A',
-      titleColor: '#94A3B8',
-      bodyColor: '#F8FAFC',
-      borderColor: '#334155',
-      borderWidth: 1,
-      padding: 10,
-      titleFont: { family: 'Inter', size: 11 },
-      bodyFont: { family: 'Inter', size: 12 },
-      callbacks: {
-        label: (ctx) => `  ${(ctx.parsed.y ?? 0).toFixed(1)}% interaction rate`,
+function buildOptions(unit: string, tooltipLabel: string): ChartOptions<'line'> {
+  const decimals = unit === '%' ? 1 : 0
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { intersect: false, mode: 'index' },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0F172A',
+        titleColor: '#94A3B8',
+        bodyColor: '#F8FAFC',
+        borderColor: '#334155',
+        borderWidth: 1,
+        padding: 10,
+        titleFont: { family: 'Inter', size: 11 },
+        bodyFont: { family: 'Inter', size: 12 },
+        callbacks: {
+          label: (ctx) => `  ${(ctx.parsed.y ?? 0).toFixed(decimals)}${unit} ${tooltipLabel}`,
+        },
       },
     },
-  },
-  scales: {
-    x: {
-      grid: { color: '#F1F5F9' },
-      ticks: {
-        color: '#94A3B8',
-        font: { family: 'Inter', size: 10 },
-        maxTicksLimit: 8,
-        maxRotation: 0,
+    scales: {
+      x: {
+        grid: { color: '#F1F5F9' },
+        ticks: {
+          color: '#94A3B8',
+          font: { family: 'Inter', size: 10 },
+          maxTicksLimit: 8,
+          maxRotation: 0,
+        },
+      },
+      y: {
+        grid: { color: '#F1F5F9' },
+        ticks: {
+          color: '#94A3B8',
+          font: { family: 'Inter', size: 10 },
+          callback: (v) => `${v}${unit}`,
+          maxTicksLimit: 5,
+        },
+        min: 0,
       },
     },
-    y: {
-      grid: { color: '#F1F5F9' },
-      ticks: {
-        color: '#94A3B8',
-        font: { family: 'Inter', size: 10 },
-        callback: (v) => `${v}%`,
-        maxTicksLimit: 5,
-      },
-      min: 0,
-    },
-  },
+  }
 }
 
 export default function LineChart({
@@ -57,7 +64,10 @@ export default function LineChart({
   data,
   color = COLORS.indigo,
   heightClassName = 'h-[196px]',
+  unit = '%',
+  tooltipLabel = 'interaction rate',
 }: Props) {
+  const options = buildOptions(unit, tooltipLabel)
   const chartData = {
     labels,
     datasets: [
@@ -79,7 +89,7 @@ export default function LineChart({
 
   return (
     <div className={heightClassName}>
-      <Line data={chartData} options={BASE_OPTIONS} />
+      <Line data={chartData} options={options} />
     </div>
   )
 }

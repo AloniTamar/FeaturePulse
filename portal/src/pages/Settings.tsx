@@ -235,7 +235,7 @@ export default function Settings() {
           className="bg-slate-50 border border-slate-200 rounded-lg text-slate-700 overflow-x-auto font-mono"
           style={{ padding: 16, fontSize: 12.5, lineHeight: 1.6 }}
         >
-          {`// settings.gradle.kts\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n\n// app/build.gradle.kts\nimplementation("com.github.TamarAloni:featurepulse-sdk:1.0.0")\n\n// Application.kt\nFeaturePulse.init(this, PulseConfig.Builder()\n    .setApiKey("${activeApp.apiKey}")\n    .setAppId("${activeApp.id}")\n    .build())`}
+          {`// settings.gradle.kts\ndependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n\n// app/build.gradle.kts\nimplementation("com.github.TamarAloni:FeaturePulse:sdk-v1.0.0")\n\n<!-- AndroidManifest.xml, inside <application> -->\n<meta-data\n    android:name="com.featurepulse.sdk.API_KEY"\n    android:value="${activeApp.apiKey}" />\n<meta-data\n    android:name="com.featurepulse.sdk.APP_ID"\n    android:value="${activeApp.id}" />`}
         </pre>
       </div>
 

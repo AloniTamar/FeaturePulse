@@ -100,7 +100,7 @@ analyticsRouter.get('/apps/:appId/analytics', jwtAuth, async (req: AuthRequest, 
     const rateHistogram = Object.entries(buckets).map(([bucket, count]) => ({ bucket, count }))
 
     // ── Feature reach ───────────────────────────────────────────────────────
-    const latestDAU = dauRows.at(-1)?.dailyActiveUsers ?? 1
+    const latestDAU = dauRows.at(-1)?.dailyActiveUsers || 1
     const aggByFeature = new Map(recentAggregates.map(r => [r.featureId, r]))
     const featureReach = features
       .map(f => ({

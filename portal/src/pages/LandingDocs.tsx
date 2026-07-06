@@ -370,24 +370,29 @@ const ANALYTICS_METRICS = [
     detail: 'Used to detect DECLINING features before they go DORMANT. A −30% WoW change over two consecutive weeks is a strong DECLINING signal. Computed from WeeklyAggregate, not raw events.',
   },
   {
-    name: 'Reach %',
+    name: 'Feature Reach',
     badge: 'Per feature · daily',
-    detail: 'Shows how broadly a feature is used across your user base, not just total tap count. A feature tapped 1000 times by 10 power users has very different health than one tapped 1000 times by 1000 users.',
+    detail: 'Shows how broadly a feature is used across your user base, not just total tap count. A feature tapped 1000 times by 10 power users has very different health than one tapped 1000 times by 1000 users. Computed as that feature\'s most recent unique-user count divided by the app\'s most recent Daily Active Users.',
   },
   {
-    name: 'Per-Screen Stats',
+    name: 'Screen Health',
     badge: 'Per screen · daily',
-    detail: 'Identifies which screens drive engagement vs. which are visited but ignored. Useful for prioritizing which screens to audit for dead features.',
+    detail: 'Buckets every screen\'s features into THRIVING, DECLINING + DORMANT (shown as one combined "Declining / Dormant" segment), and DEAD, then sorts screens worst-to-best by % THRIVING. Identifies which screens drive engagement vs. which are quietly accumulating dead weight.',
   },
   {
     name: 'Daily Active Users (DAU)',
     badge: 'Per app · daily',
-    detail: 'Used as the denominator for Reach % and as context for interpreting raw interaction counts. Stored in AppDailyStats — one row per app per day.',
+    detail: 'Used as the denominator for Feature Reach and as context for interpreting raw interaction counts. Stored in AppDailyStats — one row per app per day.',
   },
   {
     name: 'Daily Trend',
-    badge: 'Per app · last N days',
-    detail: 'Shows overall engagement health over time. A drop in the trend line often precedes a wave of DORMANT/DEAD classifications. Available via GET /apps/:appId/trend.',
+    badge: 'Per app · last 30 days',
+    detail: 'Shows overall DAU over time as a line chart. A sustained drop often precedes a wave of DORMANT/DEAD classifications. Returned as the dauTrend field of GET /apps/:appId/analytics, not a separate endpoint.',
+  },
+  {
+    name: 'Interaction Rate Distribution',
+    badge: 'Per app · snapshot',
+    detail: 'A histogram of how many features fall into each interaction-rate tier (0–10%, 10–30%, 30–60%, 60–100%) based on their most recent DailyAggregate. A tier count skewed toward 0–10% signals a large, growing DORMANT/DEAD backlog even before classification catches up.',
   },
   {
     name: 'AI Insights',
@@ -579,7 +584,7 @@ export default function LandingDocs() {
                   <p className="text-slate-700 font-semibold mb-2" style={{ fontSize: 13 }}>2. Add the dependency</p>
                   <p className="text-slate-500 mb-2" style={{ fontSize: 12 }}>In <code className="bg-slate-100 px-1 rounded font-mono text-xs">app/build.gradle.kts</code></p>
                   <Pre>{`dependencies {
-    implementation("com.github.TamarAloni:featurepulse-sdk:1.0.0")
+    implementation("com.github.TamarAloni:FeaturePulse:sdk-v1.0.0")
 }`}</Pre>
                 </div>
 
