@@ -175,7 +175,7 @@ Configure per-app:
 
 **Base URL:** `https://featurepulse-production-d81d.up.railway.app/api/v1`
 
-Full request/response documentation with expandable examples: [SDK Docs →](https://featurepulse.up.railway.app/docs#api-reference)
+Full request/response documentation with expandable examples: [SDK Docs →](https://featurepulse-production-d81d.up.railway.app/docs#api-reference)
 
 ### Auth
 - `POST /auth/register`
