@@ -13,16 +13,23 @@ internal class SyncWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        return try {
-            FeaturePulse.flush()
-            Result.success()
+        val succeeded = try {
+            FeaturePulse.flushSuspending()
         } catch (e: Exception) {
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            false
         }
+        return resultFor(succeeded, runAttemptCount)
     }
 
     companion object {
         private const val WORK_NAME = "fp_sync_worker"
+
+        internal fun resultFor(succeeded: Boolean, attemptCount: Int): Result =
+            when {
+                succeeded -> Result.success()
+                attemptCount < 3 -> Result.retry()
+                else -> Result.failure()
+            }
 
         fun schedule(context: Context, config: PulseConfig) {
             val constraints = Constraints.Builder()

@@ -85,6 +85,46 @@ class FeaturePulseIntegrationTest {
     }
 
     @Test
+    fun `flushSuspending awaits the network call and reports success`() = runBlocking {
+        val buffer = FeaturePulse.getBuffer()
+        buffer.add(RawEvent(
+            eventId   = "await_evt_ok",
+            featureId = "feat_test",
+            eventType = EventType.TAP,
+            timestamp = System.currentTimeMillis(),
+            sessionId = "sess_int",
+            deviceId  = "dev_int"
+        ))
+        server.enqueue(MockResponse().setResponseCode(200)
+            .setBody("""{"accepted":1,"rejected":0,"errors":[]}"""))
+
+        val succeeded = FeaturePulse.flushSuspending()
+
+        assertTrue("Expected flushSuspending to report success", succeeded)
+        assertTrue("Expected buffer to be empty after a successful send", buffer.peek().isEmpty())
+    }
+
+    @Test
+    fun `flushSuspending awaits the network call and reports failure without losing events`() = runBlocking {
+        val buffer = FeaturePulse.getBuffer()
+        buffer.add(RawEvent(
+            eventId   = "await_evt_fail",
+            featureId = "feat_test",
+            eventType = EventType.TAP,
+            timestamp = System.currentTimeMillis(),
+            sessionId = "sess_int",
+            deviceId  = "dev_int"
+        ))
+        server.enqueue(MockResponse().setResponseCode(500))
+
+        val succeeded = FeaturePulse.flushSuspending()
+
+        assertFalse("Expected flushSuspending to report failure on a server error", succeeded)
+        assertEquals("Expected the event to be restored to the buffer, not lost",
+            1, buffer.peek().size)
+    }
+
+    @Test
     fun `pause stops recording and resume re-enables it`() {
         FeaturePulse.pause()
         assertFalse(FeaturePulse.isEnabled())

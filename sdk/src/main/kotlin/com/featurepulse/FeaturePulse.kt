@@ -100,16 +100,26 @@ object FeaturePulse {
     @JvmStatic
     fun flush() {
         if (!initialized) return
-        scope.launch {
-            val events = buffer.drainAll()
-            if (events.isEmpty()) return@launch
-            try {
-                apiClient.sendBatch(events)
-                persistence.clear()
-            } catch (e: Exception) {
-                buffer.restore(events)
-                persistence.save(buffer.peek())
-            }
+        scope.launch { flushSuspending() }
+    }
+
+    /**
+     * Suspends until the in-flight batch send completes, reporting whether it succeeded.
+     * Used by [com.featurepulse.internal.sync.SyncWorker] so WorkManager's retry/backoff
+     * actually reflects the real network outcome instead of returning immediately.
+     */
+    internal suspend fun flushSuspending(): Boolean {
+        if (!initialized) return true
+        val events = buffer.drainAll()
+        if (events.isEmpty()) return true
+        return try {
+            apiClient.sendBatch(events)
+            persistence.clear()
+            true
+        } catch (e: Exception) {
+            buffer.restore(events)
+            persistence.save(buffer.peek())
+            false
         }
     }
 
