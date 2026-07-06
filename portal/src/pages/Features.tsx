@@ -113,7 +113,7 @@ export default function Features() {
         </h1>
         <div className="flex items-center gap-3 flex-wrap">
           <FilterPills value={stateFilter} onChange={handleFilterChange} />
-          <div className="ml-auto flex-shrink-0">
+          <div className="ml-auto flex-shrink-0 w-full sm:w-auto">
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
@@ -144,12 +144,12 @@ export default function Features() {
             <button
               key={p}
               onClick={() => load(p)}
-              className={`rounded-lg font-medium transition-colors ${
+              className={`rounded-lg font-medium transition-colors flex items-center justify-center min-h-[44px] min-w-[44px] px-3 sm:min-h-0 sm:min-w-0 sm:py-1.5 ${
                 p === pagination.page
                   ? 'bg-indigo-600 text-white'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
-              style={{ padding: '6px 12px', fontSize: 13 }}
+              style={{ fontSize: 13 }}
             >
               {p}
             </button>
