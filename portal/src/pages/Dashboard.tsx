@@ -7,6 +7,7 @@ import StateBadge from '../components/StateBadge'
 import LineChart from '../components/LineChart'
 import DonutChart from '../components/DonutChart'
 import DeadFeaturesList from '../components/DeadFeaturesList'
+import ResponsiveTable, { type ResponsiveTableColumn } from '../components/ResponsiveTable'
 import { useTopbar } from '../components/TopbarContext'
 import { COLORS } from '../design-tokens'
 import { useCron } from '../hooks/useCron'
@@ -220,7 +221,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-4 gap-3.5 mb-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-5">
         <StatCard label="Total Features" value={counts['TOTAL'] ?? 0} icon={<GridSvg />} />
         <StatCard
           label="Dead" value={counts['DEAD'] ?? 0}
@@ -240,7 +241,7 @@ export default function Dashboard() {
       </div>
 
       {/* Charts row */}
-      <div className="grid gap-3.5 mb-5" style={{ gridTemplateColumns: '2fr 1fr' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-3.5 mb-5">
         {/* Line chart */}
         <div className="bg-white rounded-card border border-slate-200">
           <div className="px-5 py-4 border-b border-slate-100">
@@ -250,7 +251,7 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="p-5">
-            <LineChart labels={trend.labels} data={trend.data} color={COLORS.indigo} height={196} />
+            <LineChart labels={trend.labels} data={trend.data} color={COLORS.indigo} heightClassName="h-[160px] sm:h-[196px]" />
           </div>
         </div>
 
@@ -282,7 +283,7 @@ export default function Dashboard() {
       </div>
 
       {/* Bottom grid */}
-      <div className="grid gap-3.5" style={{ gridTemplateColumns: '1.15fr 1fr' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-[1.15fr_1fr] gap-3.5">
         {/* Recent state changes */}
         <div className="bg-white rounded-card border border-slate-200">
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
@@ -291,47 +292,38 @@ export default function Dashboard() {
               View all transitions
             </Link>
           </div>
-          <table className="w-full" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
-                {['Feature', 'Transition', 'When'].map((h) => (
-                  <th key={h} className="text-left text-slate-400 font-bold uppercase"
-                    style={{ padding: '8px 20px', fontSize: 10, letterSpacing: '0.07em' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {recentTransitions.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="text-center text-slate-400 py-8" style={{ fontSize: 13 }}>
-                    No state changes yet — run the nightly cron first.
-                  </td>
-                </tr>
-              )}
-              {recentTransitions.map((t) => (
-                <tr key={t.id} className="border-b border-slate-50 last:border-none hover:bg-slate-50 transition-colors">
-                  <td style={{ padding: '11px 20px' }}>
+          <ResponsiveTable<RecentTransition>
+            columns={[
+              {
+                key: 'feature', header: 'Feature', primary: true,
+                render: (t) => (
+                  <div>
                     <div className="font-mono text-slate-800" style={{ fontSize: 11.5 }}>
                       {t.feature.resourceName ?? '(unnamed)'}
                     </div>
                     <div className="text-slate-400 mt-0.5" style={{ fontSize: 11 }}>{t.feature.screenName}</div>
-                  </td>
-                  <td style={{ padding: '11px 20px' }}>
-                    <div className="flex items-center gap-1.5">
-                      <StateBadge state={t.oldState as Feature['state']} />
-                      <span className="text-slate-300" style={{ fontSize: 13 }}>→</span>
-                      <StateBadge state={t.newState as Feature['state']} />
-                    </div>
-                  </td>
-                  <td className="text-slate-400" style={{ padding: '11px 20px', fontSize: 11.5 }}>
-                    {formatRelativeTime(t.changedAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                ),
+              },
+              {
+                key: 'transition', header: 'Transition',
+                render: (t) => (
+                  <div className="flex items-center gap-1.5">
+                    <StateBadge state={t.oldState as Feature['state']} />
+                    <span className="text-slate-300" style={{ fontSize: 13 }}>→</span>
+                    <StateBadge state={t.newState as Feature['state']} />
+                  </div>
+                ),
+              },
+              {
+                key: 'when', header: 'When',
+                render: (t) => <span className="text-slate-400" style={{ fontSize: 11.5 }}>{formatRelativeTime(t.changedAt)}</span>,
+              },
+            ] satisfies ResponsiveTableColumn<RecentTransition>[]}
+            rows={recentTransitions}
+            rowKey={(t) => String(t.id)}
+            emptyMessage="No state changes yet — run the nightly cron first."
+          />
         </div>
 
         {/* Dead features */}
