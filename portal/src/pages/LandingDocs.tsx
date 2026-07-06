@@ -507,7 +507,7 @@ export default function LandingDocs() {
           </aside>
 
           {/* Content — left-anchored with padding for breathing room */}
-          <div className="flex-1 min-w-0 px-4 sm:px-6 lg:pr-[60px] lg:pl-[200px]">
+          <div className="flex-1 min-w-0 px-4 sm:px-6 lg:pr-[60px]">
           <div style={{ width: '100%', maxWidth: 860 }}>
 
             <Section id="overview" title="Overview">
@@ -579,7 +579,7 @@ export default function LandingDocs() {
                   <p className="text-slate-700 font-semibold mb-2" style={{ fontSize: 13 }}>2. Add the dependency</p>
                   <p className="text-slate-500 mb-2" style={{ fontSize: 12 }}>In <code className="bg-slate-100 px-1 rounded font-mono text-xs">app/build.gradle.kts</code></p>
                   <Pre>{`dependencies {
-    implementation("com.github.TamarAloni:FeaturePulse:sdk-v1.0.0")
+    implementation("com.github.TamarAloni:featurepulse-sdk:1.0.0")
 }`}</Pre>
                 </div>
 
