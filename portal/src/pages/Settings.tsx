@@ -8,8 +8,8 @@ function NumberInput({ label, description, value, onChange, min = 1, max = 365 }
   onChange: (v: number) => void; min?: number; max?: number
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex-1 min-w-0">
+    <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
+      <div className="flex-1 min-w-[180px]">
         <p className="text-slate-800 font-semibold" style={{ fontSize: 13 }}>{label}</p>
         <p className="text-slate-400 mt-0.5" style={{ fontSize: 12 }}>{description}</p>
       </div>
@@ -76,7 +76,7 @@ function RenameDeleteCard({ app, onRenamed, onDeleted }: {
         <h2 className="text-red-600 font-bold mb-5" style={{ fontSize: 14 }}>Danger Zone</h2>
 
         {/* Rename */}
-        <form onSubmit={handleRename} className="flex gap-2 mb-6">
+        <form onSubmit={handleRename} className="flex flex-col sm:flex-row gap-2 mb-6">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
