@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import FilterPills from '../components/FilterPills'
+import ResponsiveTable, { type ResponsiveTableColumn } from '../components/ResponsiveTable'
 import StateBadge from '../components/StateBadge'
 import { useTopbar } from '../components/TopbarContext'
 import { useCron } from '../hooks/useCron'
@@ -108,7 +109,7 @@ export default function Transitions() {
         </h1>
         <div className="flex items-center gap-3 flex-wrap">
           <FilterPills value={toState} onChange={setToState} />
-          <div className="ml-auto flex-shrink-0">
+          <div className="ml-auto flex-shrink-0 w-full sm:w-auto">
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
@@ -125,48 +126,42 @@ export default function Transitions() {
       <div className="bg-white rounded-card border border-slate-200 overflow-hidden">
         {loading ? (
           <p className="text-center text-slate-400 py-10" style={{ fontSize: 13 }}>Loading…</p>
-        ) : transitions.length === 0 ? (
-          <p className="text-center text-slate-400 py-10" style={{ fontSize: 13 }}>
-            No transitions yet — run the cron to classify features.
-          </p>
         ) : (
-          <table className="w-full" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
-                {['Feature', 'Transition', 'When'].map((h) => (
-                  <th key={h} className="text-left text-slate-400 font-bold uppercase"
-                    style={{ padding: '8px 20px', fontSize: 10, letterSpacing: '0.07em' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {transitions.map((t) => (
-                <tr key={t.id} className="border-b border-slate-50 last:border-none hover:bg-slate-50 transition-colors">
-                  <td style={{ padding: '11px 20px' }}>
+          <ResponsiveTable<TransitionRecord>
+            columns={[
+              {
+                key: 'feature', header: 'Feature', primary: true,
+                render: (t) => (
+                  <div>
                     <div className="font-mono text-slate-800" style={{ fontSize: 11.5 }}>
                       {t.feature.resourceName ?? '(unnamed)'}
                     </div>
                     <div className="text-slate-400 mt-0.5" style={{ fontSize: 11 }}>{t.feature.screenName}</div>
-                  </td>
-                  <td style={{ padding: '11px 20px' }}>
-                    <div className="flex items-center gap-1.5">
-                      {t.oldState
-                        ? <StateBadge state={t.oldState as Feature['state']} />
-                        : <span className="text-slate-300 text-xs">new</span>
-                      }
-                      <span className="text-slate-300" style={{ fontSize: 13 }}>→</span>
-                      <StateBadge state={t.newState as Feature['state']} />
-                    </div>
-                  </td>
-                  <td className="text-slate-400" style={{ padding: '11px 20px', fontSize: 11.5 }}>
-                    {formatRelativeTime(t.changedAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                ),
+              },
+              {
+                key: 'transition', header: 'Transition',
+                render: (t) => (
+                  <div className="flex items-center gap-1.5">
+                    {t.oldState
+                      ? <StateBadge state={t.oldState as Feature['state']} />
+                      : <span className="text-slate-300 text-xs">new</span>
+                    }
+                    <span className="text-slate-300" style={{ fontSize: 13 }}>→</span>
+                    <StateBadge state={t.newState as Feature['state']} />
+                  </div>
+                ),
+              },
+              {
+                key: 'when', header: 'When',
+                render: (t) => <span className="text-slate-400" style={{ fontSize: 11.5 }}>{formatRelativeTime(t.changedAt)}</span>,
+              },
+            ] satisfies ResponsiveTableColumn<TransitionRecord>[]}
+            rows={transitions}
+            rowKey={(t) => String(t.id)}
+            emptyMessage="No transitions yet — run the cron to classify features."
+          />
         )}
       </div>
 
@@ -176,12 +171,12 @@ export default function Transitions() {
             <button
               key={p}
               onClick={() => load(p)}
-              className={`rounded-lg font-medium transition-colors ${
+              className={`rounded-lg font-medium transition-colors flex items-center justify-center min-h-[44px] min-w-[44px] px-3 sm:min-h-0 sm:min-w-0 sm:py-1.5 ${
                 p === pagination.page
                   ? 'bg-indigo-600 text-white'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
-              style={{ padding: '6px 12px', fontSize: 13 }}
+              style={{ fontSize: 13 }}
             >
               {p}
             </button>
