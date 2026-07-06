@@ -17,7 +17,9 @@ data class PulseConfig internal constructor(
     class Builder {
         private var apiKey: String = ""
         private var appId: String = ""
-        private var serverUrl: String = "https://api.featurepulse.dev"
+        // Defaults to the shared hosted backend used by this project. Self-hosted
+        // deployments must override this via setServerUrl(...).
+        private var serverUrl: String = "https://featurepulse-production-d81d.up.railway.app"
         private var batchSize: Int = 500
         private var syncIntervalMs: Long = 30 * 60 * 1000L
         private var syncOnWifiOnly: Boolean = false

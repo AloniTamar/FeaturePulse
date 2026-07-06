@@ -122,6 +122,8 @@ Expected Logcat output:
 > -keep class com.featurepulse.internal.model.** { *; }
 > ```
 
+> **Server URL:** By default the SDK talks to the shared hosted backend at `https://featurepulse-production-d81d.up.railway.app`. To point at your own deployment, initialize explicitly with `FeaturePulse.init(this, PulseConfig.Builder().setServerUrl(...).build())` instead of the manifest-only auto-init path.
+
 ---
 
 ## How to Use

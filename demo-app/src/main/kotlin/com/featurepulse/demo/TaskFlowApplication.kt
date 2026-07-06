@@ -13,7 +13,7 @@ class TaskFlowApplication : Application() {
             PulseConfig.Builder()
                 .setApiKey(BuildConfig.FP_API_KEY.ifBlank { "REPLACE_ME" })
                 .setAppId(BuildConfig.FP_APP_ID.ifBlank { packageName })
-                .setServerUrl("https://featurepulse.up.railway.app")
+                .setServerUrl("https://featurepulse-production-d81d.up.railway.app")
                 .setBatchSize(50)
                 .setSyncInterval(1, TimeUnit.MINUTES)
                 .build()
