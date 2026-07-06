@@ -115,7 +115,7 @@ function NavItem({
       end={end}
       onClick={onClick}
       className={({ isActive }) =>
-        `flex items-center gap-2.5 px-2.5 py-2 rounded-lg mb-px no-underline transition-colors ${
+        `flex items-center gap-2.5 px-2.5 py-2 rounded-lg mb-px no-underline transition-colors min-h-[44px] sm:min-h-0 ${
           isActive
             ? 'bg-indigo-50 text-indigo-600 font-semibold'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'
@@ -251,7 +251,7 @@ function Topbar({ lastSynced, onOpenDrawer }: { lastSynced: Date | null; onOpenD
       <button
         onClick={onOpenDrawer}
         className="sm:hidden flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors flex-shrink-0"
-        style={{ width: 40, height: 40 }}
+        style={{ width: 44, height: 44 }}
         aria-label="Open menu"
       >
         <HamburgerIcon className="w-5 h-5" />
@@ -392,7 +392,7 @@ function IconRailSidebar({ deadCount }: { deadCount: number }) {
       <div className="flex-shrink-0 overflow-hidden mb-4" style={{ width: 30, height: 30, borderRadius: 8 }}>
         <img src="/icon.png" alt="FeaturePulse" style={{ width: 30, height: 30, objectFit: 'cover' }} />
       </div>
-      <nav className="flex-1 flex flex-col items-center gap-1 overflow-y-auto w-full px-1.5">
+      <nav className="flex-1 flex flex-col items-center gap-1 w-full px-1.5">
         {items.map(({ to, label, Icon, disabled, badgeCount = 0, end }) => (
           <div key={label} className="relative group w-full flex justify-center">
             {disabled ? (

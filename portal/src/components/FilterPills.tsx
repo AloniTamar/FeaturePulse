@@ -25,12 +25,12 @@ export default function FilterPills({ value, onChange }: Props) {
           <button
             key={s}
             onClick={() => onChange(isActive && s !== '' ? '' : s)}
-            className={`rounded-full font-semibold border transition-colors ${
+            className={`rounded-full font-semibold border transition-colors flex items-center justify-center min-h-[44px] sm:min-h-0 px-3 sm:py-1 ${
               isActive
                 ? styles.active + ' border-transparent'
                 : `bg-white ${styles.border} ${styles.text} hover:bg-slate-50`
             }`}
-            style={{ padding: '4px 12px', fontSize: 12 }}
+            style={{ fontSize: 12 }}
           >
             {LABELS[s]}
           </button>
