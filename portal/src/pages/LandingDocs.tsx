@@ -52,7 +52,7 @@ const ENDPOINTS: Endpoint[] = [
     method: 'PATCH', path: '/auth/me/password', auth: 'JWT', desc: 'Change password',
     details: {
       request: `{ "currentPassword": "old", "newPassword": "new123" }`,
-      response: `{ "message": "Password updated" }`,
+      response: '204 No Content',
       errors: '401 wrong current password',
     },
   },
