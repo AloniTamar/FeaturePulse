@@ -44,7 +44,7 @@ cd portal && npm run dev        # runs on :5173
 cd server && npx jest --forceExit --runInBand
 ```
 
-The server requires a `.env` file at `server/.env` with `DATABASE_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV`, and `CORS_ORIGIN`.
+The server requires a `.env` file at `server/.env` with `DATABASE_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV`, `CORS_ORIGIN`, and `CRON_SECRET` (bearer token guarding `POST /api/v1/cron/nightly` — see `.env.example`).
 
 After any schema change run `npx prisma generate` inside `server/`.
 
@@ -77,7 +77,7 @@ One account can own multiple apps. App context lives in the URL (`/apps/:appId/.
 /apps/:appId/dashboard
 /apps/:appId/features
 /apps/:appId/features/:id
-/apps/:appId/alerts
+/apps/:appId/transitions
 /apps/:appId/analytics
 /apps/:appId/settings
 ```
