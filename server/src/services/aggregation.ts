@@ -135,12 +135,13 @@ async function updateWeeklyAggregates(appId: string, date: Date): Promise<void> 
   )
 }
 
-export async function runNightlyAggregation(): Promise<void> {
+export async function runNightlyAggregation(appIds?: string[]): Promise<void> {
   console.log('[Cron] Starting nightly aggregation…')
   const yesterday = new Date()
   yesterday.setUTCDate(yesterday.getUTCDate() - 1)
 
   const apps = await prisma.app.findMany({
+    where: appIds ? { id: { in: appIds } } : undefined,
     select: { id: true, eventRetentionDays: true, aiInsightsEnabled: true, aiInsightsMode: true },
   })
 

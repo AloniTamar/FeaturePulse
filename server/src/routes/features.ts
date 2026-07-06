@@ -1,17 +1,28 @@
 // server/src/routes/features.ts
 import { Router } from 'express'
 import { prisma } from '../db/client'
-import { jwtAuth } from '../middleware/auth'
+import { jwtAuth, type AuthRequest } from '../middleware/auth'
 
 export const featuresRouter = Router()
 
+async function requireFeatureOwnership(req: AuthRequest, res: any, featureId: string) {
+  const feature = await prisma.feature.findUnique({
+    where: { id: featureId },
+    include: { app: { select: { userId: true } } },
+  })
+  if (!feature) { res.status(404).json({ error: 'Feature not found' }); return null }
+  if (feature.app.userId !== req.userId) { res.status(403).json({ error: 'Forbidden' }); return null }
+  return feature
+}
+
 // GET /api/v1/features/:featureId
-featuresRouter.get('/:featureId', jwtAuth, async (req, res) => {
+featuresRouter.get('/:featureId', jwtAuth, async (req: AuthRequest, res) => {
   try {
-    const feature = await prisma.feature.findUnique({ where: { id: req.params.featureId } })
-    if (!feature) return res.status(404).json({ error: 'Feature not found' })
+    const feature = await requireFeatureOwnership(req, res, req.params.featureId)
+    if (!feature) return
+    const { app, ...rest } = feature
     res.json({
-      ...feature,
+      ...rest,
       daysSinceLastUse: feature.lastInteraction
         ? Math.floor((Date.now() - feature.lastInteraction.getTime()) / 86_400_000)
         : null,
@@ -22,10 +33,12 @@ featuresRouter.get('/:featureId', jwtAuth, async (req, res) => {
 })
 
 // GET /api/v1/features/:featureId/timeline?days=30
-featuresRouter.get('/:featureId/timeline', jwtAuth, async (req, res) => {
+featuresRouter.get('/:featureId/timeline', jwtAuth, async (req: AuthRequest, res) => {
   const days = parseInt((req.query.days as string) ?? '30')
   const since = new Date(Date.now() - days * 86_400_000)
   try {
+    const feature = await requireFeatureOwnership(req, res, req.params.featureId)
+    if (!feature) return
     const rows = await prisma.dailyAggregate.findMany({
       where: { featureId: req.params.featureId, date: { gte: since } },
       orderBy: { date: 'asc' },
@@ -37,12 +50,14 @@ featuresRouter.get('/:featureId/timeline', jwtAuth, async (req, res) => {
 })
 
 // PATCH /api/v1/features/:featureId/ignore
-featuresRouter.patch('/:featureId/ignore', jwtAuth, async (req, res) => {
+featuresRouter.patch('/:featureId/ignore', jwtAuth, async (req: AuthRequest, res) => {
   const { ignore } = req.body as { ignore: unknown }
   if (typeof ignore !== 'boolean') {
     return res.status(400).json({ error: '`ignore` must be a boolean' })
   }
   try {
+    const existing = await requireFeatureOwnership(req, res, req.params.featureId)
+    if (!existing) return
     const feature = await prisma.feature.update({
       where: { id: req.params.featureId },
       data: { isIgnored: ignore },

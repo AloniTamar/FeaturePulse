@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useApp } from '../context/AppContext'
@@ -162,6 +162,16 @@ export default function Settings() {
   const [customApiKey, setCustomApiKey] = useState('')
   const [apiKeySaved,  setApiKeySaved]  = useState(false)
   const [apiKeySaving, setApiKeySaving] = useState(false)
+
+  useEffect(() => {
+    if (!activeApp) return
+    setDeadDays(activeApp.deadThresholdDays ?? 30)
+    setDormantDays(activeApp.dormantThresholdDays ?? 14)
+    setRetention(activeApp.eventRetentionDays ?? 7)
+    setAiEnabled(activeApp.aiInsightsEnabled ?? false)
+    setAiMode((activeApp.aiInsightsMode ?? 'nightly') as 'nightly' | 'on_demand')
+    setCustomApiKey('')
+  }, [activeApp?.id])
 
   if (!activeApp) return <p className="text-slate-400 p-8">Loading…</p>
 

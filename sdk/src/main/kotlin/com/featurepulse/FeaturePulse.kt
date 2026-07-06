@@ -2,7 +2,9 @@
 package com.featurepulse
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.res.Configuration
 import com.featurepulse.internal.buffer.BufferPersistence
 import com.featurepulse.internal.buffer.EventBuffer
 import com.featurepulse.internal.lifecycle.ActivityTracker
@@ -73,6 +75,16 @@ object FeaturePulse {
         }
         application.registerActivityLifecycleCallbacks(activityTracker)
 
+        application.registerComponentCallbacks(object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {
+                if (::buffer.isInitialized && ::persistence.isInitialized) {
+                    persistence.save(buffer.peek())
+                }
+            }
+            override fun onConfigurationChanged(newConfig: Configuration) {}
+            override fun onLowMemory() {}
+        })
+
         try {
             SyncWorker.schedule(application, config)
         } catch (_: IllegalStateException) {
@@ -95,7 +107,7 @@ object FeaturePulse {
                 apiClient.sendBatch(events)
                 persistence.clear()
             } catch (e: Exception) {
-                events.forEach { buffer.add(it) }
+                buffer.restore(events)
                 persistence.save(buffer.peek())
             }
         }

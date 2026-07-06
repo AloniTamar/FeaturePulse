@@ -22,7 +22,8 @@ import { appsRouter } from './routes/apps'
 import { authRouter } from './routes/auth'
 import { startCronJobs } from './cron/nightly'
 import { runNightlyAggregation } from './services/aggregation'
-import { jwtAuth } from './middleware/auth'
+import { jwtAuth, type AuthRequest } from './middleware/auth'
+import { prisma } from './db/client'
 
 const app = express()
 
@@ -54,9 +55,10 @@ app.post('/api/v1/cron/nightly', async (req, res) => {
   }
 })
 
-app.post('/api/v1/cron/trigger', jwtAuth, async (_req, res) => {
+app.post('/api/v1/cron/trigger', jwtAuth, async (req: AuthRequest, res) => {
   try {
-    await runNightlyAggregation()
+    const ownedApps = await prisma.app.findMany({ where: { userId: req.userId }, select: { id: true } })
+    await runNightlyAggregation(ownedApps.map(a => a.id))
     res.json({ ok: true, message: 'Aggregation complete' })
   } catch (err) {
     logger.error({ err }, 'Manual cron trigger failed')

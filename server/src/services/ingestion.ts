@@ -51,10 +51,24 @@ export async function ingestBatch(appId: string, payload: BatchPayload): Promise
   const errors: string[] = []
   let accepted = 0
 
+  const referencedFeatureIds = [...new Set(payload.events.map(e => e.featureId))]
+  const existingFeatures = await prisma.feature.findMany({
+    where: { id: { in: referencedFeatureIds } },
+    select: { id: true, appId: true },
+  })
+  const conflictingFeatureIds = new Set(
+    existingFeatures.filter(f => f.appId !== appId).map(f => f.id)
+  )
+
   for (const event of payload.events) {
     const parsed = RawEventSchema.safeParse(event)
     if (!parsed.success) {
       errors.push(`${event.eventId}: ${parsed.error.message}`)
+      continue
+    }
+
+    if (conflictingFeatureIds.has(event.featureId)) {
+      errors.push(`${event.eventId}: featureId belongs to a different app`)
       continue
     }
 
