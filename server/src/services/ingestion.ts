@@ -1,6 +1,7 @@
 // server/src/services/ingestion.ts
 import { prisma } from '../db/client'
 import { z } from 'zod'
+import { namespacedFeatureId } from '../utils/featureId'
 
 export const RawEventSchema = z.object({
   eventId:   z.string().uuid(),
@@ -51,24 +52,10 @@ export async function ingestBatch(appId: string, payload: BatchPayload): Promise
   const errors: string[] = []
   let accepted = 0
 
-  const referencedFeatureIds = [...new Set(payload.events.map(e => e.featureId))]
-  const existingFeatures = await prisma.feature.findMany({
-    where: { id: { in: referencedFeatureIds } },
-    select: { id: true, appId: true },
-  })
-  const conflictingFeatureIds = new Set(
-    existingFeatures.filter(f => f.appId !== appId).map(f => f.id)
-  )
-
   for (const event of payload.events) {
     const parsed = RawEventSchema.safeParse(event)
     if (!parsed.success) {
       errors.push(`${event.eventId}: ${parsed.error.message}`)
-      continue
-    }
-
-    if (conflictingFeatureIds.has(event.featureId)) {
-      errors.push(`${event.eventId}: featureId belongs to a different app`)
       continue
     }
 
@@ -85,7 +72,7 @@ export async function ingestBatch(appId: string, payload: BatchPayload): Promise
         update: {},
         create: {
           id:        event.eventId,
-          featureId: event.featureId,
+          featureId: namespacedFeatureId(appId, event.featureId),
           appId,
           eventType: event.eventType,
           timestamp: new Date(event.timestamp),
@@ -113,10 +100,11 @@ export async function upsertFeature(
   screenName: string,
   hierarchyPath: string | null
 ): Promise<void> {
+  const id = namespacedFeatureId(appId, featureId)
   await prisma.feature.upsert({
-    where: { id: featureId },
+    where: { id },
     update: {},
-    create: { id: featureId, appId, elementType, resourceName, screenName, hierarchyPath, state: 'THRIVING' },
+    create: { id, appId, elementType, resourceName, screenName, hierarchyPath, state: 'THRIVING' },
   })
 }
 
@@ -132,7 +120,7 @@ export async function upsertFeatures(appId: string, features: FeatureInput[]): P
   const unique = [...new Map(features.map(f => [f.featureId, f])).values()]
   const result = await prisma.feature.createMany({
     data: unique.map(f => ({
-      id: f.featureId,
+      id: namespacedFeatureId(appId, f.featureId),
       appId,
       elementType: f.elementType,
       resourceName: f.resourceName,

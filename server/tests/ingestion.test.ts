@@ -76,6 +76,46 @@ test('upsertFeatures registers multiple features and deduplicates', async () => 
   expect(count).toBe(2)
 })
 
+test('two apps whose SDKs compute the same client-side fingerprint do not collide', async () => {
+  const user = await prisma.user.create({ data: { email: 'collide@test.com', passwordHash: 'x' } })
+  const appA = await prisma.app.create({
+    data: { name: 'A', packageName: 'com.a', apiKey: 'fp_a_key', apiKeyHash: 'fp_a_key', userId: user.id },
+  })
+  const appB = await prisma.app.create({
+    data: { name: 'B', packageName: 'com.b', apiKey: 'fp_b_key', apiKeyHash: 'fp_b_key', userId: user.id },
+  })
+
+  // Both apps have a "LoginActivity" screen with a "btn_login" button, so their SDKs
+  // independently compute the identical fingerprint for it.
+  const sharedRawFeatureId = 'sha256(LoginActivity:btn_login)'
+
+  const discoverA = await upsertFeatures(appA.id, [
+    { featureId: sharedRawFeatureId, elementType: 'Button', resourceName: 'btn_login', screenName: 'LoginActivity', hierarchyPath: null },
+  ])
+  const discoverB = await upsertFeatures(appB.id, [
+    { featureId: sharedRawFeatureId, elementType: 'Button', resourceName: 'btn_login', screenName: 'LoginActivity', hierarchyPath: null },
+  ])
+
+  expect(discoverA.registered).toBe(1)
+  expect(discoverB.registered).toBe(1)
+  expect(await prisma.feature.count({ where: { appId: appA.id } })).toBe(1)
+  expect(await prisma.feature.count({ where: { appId: appB.id } })).toBe(1)
+
+  const resultA = await ingestBatch(appA.id, {
+    appId: appA.id,
+    events: [{ eventId: '00000000-0000-0000-0000-0000000000a1', featureId: sharedRawFeatureId, eventType: 'TAP', timestamp: Date.now() }],
+  })
+  const resultB = await ingestBatch(appB.id, {
+    appId: appB.id,
+    events: [{ eventId: '00000000-0000-0000-0000-0000000000b1', featureId: sharedRawFeatureId, eventType: 'TAP', timestamp: Date.now() }],
+  })
+
+  expect(resultA.accepted).toBe(1)
+  expect(resultA.errors).toHaveLength(0)
+  expect(resultB.accepted).toBe(1)
+  expect(resultB.errors).toHaveLength(0)
+})
+
 test('rejects event with timestamp older than 7 days', async () => {
   const app = await createTestApp()
   const oldTs = Date.now() - 8 * 24 * 60 * 60 * 1000
