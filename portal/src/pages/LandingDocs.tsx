@@ -173,7 +173,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'GET', path: '/apps/:appId/transitions', auth: 'JWT', desc: 'Paginated state-transition log',
     details: {
-      queryParams: 'page · limit',
+      queryParams: 'toState (THRIVING|DECLINING|DORMANT|DEAD, optional) · sort (asc|desc, default desc) · page · limit',
       response: `{ "data": [...], "pagination": { "page": 1, "limit": 20, "total": 42 } }`,
     },
   },
