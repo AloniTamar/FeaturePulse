@@ -6,7 +6,7 @@ interface Props {
   labels: string[]
   data: number[]
   color?: string
-  height?: number
+  heightClassName?: string
 }
 
 const BASE_OPTIONS: ChartOptions<'line'> = {
@@ -56,7 +56,7 @@ export default function LineChart({
   labels,
   data,
   color = COLORS.indigo,
-  height = 196,
+  heightClassName = 'h-[196px]',
 }: Props) {
   const chartData = {
     labels,
@@ -78,7 +78,7 @@ export default function LineChart({
   }
 
   return (
-    <div style={{ height }}>
+    <div className={heightClassName}>
       <Line data={chartData} options={BASE_OPTIONS} />
     </div>
   )

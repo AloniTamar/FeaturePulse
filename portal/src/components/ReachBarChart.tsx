@@ -11,13 +11,14 @@ export default function ReachBarChart({ data }: { data: ReachRow[] }) {
   const LABEL_W = 110
   const BAR_W  = 140
   const height = data.length * (BAR_H + GAP) + GAP
+  const width  = LABEL_W + BAR_W + 44
 
   if (data.length === 0) {
     return <p className="text-slate-400 text-center py-6" style={{ fontSize: 13 }}>No data yet</p>
   }
 
   return (
-    <svg width={LABEL_W + BAR_W + 44} height={height}>
+    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
       {data.map((row, i) => {
         const y      = i * (BAR_H + GAP) + GAP
         const label  = (row.resourceName ?? row.screenName)

@@ -24,5 +24,5 @@ export default function TimelineChart({ data }: Props) {
     ? data.map((r) => parseFloat((r.interactionRate * 100).toFixed(2)))
     : Array(N).fill(0)
 
-  return <LineChart labels={labels} data={values} height={220} />
+  return <LineChart labels={labels} data={values} heightClassName="h-[180px] sm:h-[220px]" />
 }
