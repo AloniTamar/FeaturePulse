@@ -221,7 +221,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'GET', path: '/apps/:appId/features', auth: 'JWT', desc: 'Paginated feature list (filter by state, sort)',
     details: {
-      queryParams: 'state (THRIVING|DECLINING|DORMANT|DEAD) · sort (lastInteraction|interactionRate) · page · limit',
+      queryParams: 'state (THRIVING|DECLINING|DORMANT|DEAD) · sort (lastInteraction_desc|lastInteraction_asc|name_asc, default lastInteraction_desc — unrecognized values silently fall back to the default) · page · limit',
       response: `{
   "data": [{
     "id": "...",
