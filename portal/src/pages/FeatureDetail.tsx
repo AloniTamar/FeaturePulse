@@ -51,23 +51,25 @@ export default function FeatureDetail() {
       </button>
 
       {/* Hero row */}
-      <div className="flex items-start gap-4 mb-6">
-        <div className="flex-1">
-          <h1 className="font-mono text-slate-900 font-semibold mb-1" style={{ fontSize: 24 }}>
+      <div className="flex flex-wrap items-start gap-4 mb-6">
+        <div className="flex-1 min-w-[200px]">
+          <h1 className="font-mono text-slate-900 font-semibold mb-1 break-all" style={{ fontSize: 24 }}>
             {feature.resourceName ?? feature.elementType}
           </h1>
           <p className="text-slate-500" style={{ fontSize: 14 }}>
             {feature.screenName} · {feature.elementType}
           </p>
         </div>
-        <StateBadge state={feature.state} />
-        <button
-          onClick={toggleIgnore}
-          className="border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 font-medium transition-colors"
-          style={{ padding: '6px 14px', fontSize: 13, color: feature.isIgnored ? '#16A34A' : undefined }}
-        >
-          {feature.isIgnored ? 'Unignore' : 'Ignore'}
-        </button>
+        <div className="flex items-center gap-2.5 flex-shrink-0">
+          <StateBadge state={feature.state} />
+          <button
+            onClick={toggleIgnore}
+            className="border border-slate-200 bg-white rounded-lg text-slate-600 hover:bg-slate-50 font-medium transition-colors"
+            style={{ padding: '8px 16px', fontSize: 13, color: feature.isIgnored ? '#16A34A' : undefined }}
+          >
+            {feature.isIgnored ? 'Unignore' : 'Ignore'}
+          </button>
+        </div>
       </div>
 
       {/* Timeline chart */}
