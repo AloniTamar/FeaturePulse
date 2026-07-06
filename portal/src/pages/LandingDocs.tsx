@@ -280,6 +280,14 @@ const ENDPOINTS: Endpoint[] = [
     },
   },
   {
+    method: 'POST', path: '/cron/nightly', auth: 'Bearer CRON_SECRET', desc: 'External nightly trigger — called by GitHub Actions, not the portal',
+    details: {
+      description: 'Invoked by .github/workflows/nightly-cron.yml every night at 02:00 UTC. Runs the same runNightlyAggregation() as /cron/trigger — the two entry points are independent of each other, so triggering one does not show up in the other\'s logs.',
+      response: `{ "ok": true, "message": "Aggregation complete" }`,
+      errors: '401 missing/invalid Bearer CRON_SECRET',
+    },
+  },
+  {
     method: 'POST', path: '/events/batch', auth: 'API Key', desc: 'SDK — ingest a batch of interaction events',
     details: {
       description: 'Called by WorkManager every 30 min. timestamp is unix milliseconds (integer), not ISO string.',

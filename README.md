@@ -211,7 +211,12 @@ Full request/response documentation with expandable examples: [SDK Docs →](htt
 ### SDK
 - `POST /events/batch` · API Key
 - `POST /events/discover` · API Key
-- `POST /cron/trigger` · JWT
+
+### Cron
+- `POST /cron/trigger` · JWT — manual trigger from the portal's "Run Cron Now" button
+- `POST /cron/nightly` · Bearer `CRON_SECRET` — external trigger called by `.github/workflows/nightly-cron.yml` at 02:00 UTC
+
+Both cron endpoints call the same `runNightlyAggregation()`; triggering one has no effect on the other's schedule or logs.
 
 ---
 
