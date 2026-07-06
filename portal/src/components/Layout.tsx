@@ -392,6 +392,10 @@ function IconRailSidebar({ deadCount }: { deadCount: number }) {
       <div className="flex-shrink-0 overflow-hidden mb-4" style={{ width: 30, height: 30, borderRadius: 8 }}>
         <img src="/icon.png" alt="FeaturePulse" style={{ width: 30, height: 30, objectFit: 'cover' }} />
       </div>
+      {/* No overflow-y-auto here on purpose: it would force overflow-x to compute as
+          `auto` too (CSS Overflow spec), clipping the hover tooltips below. Verified safe
+          for the current fixed 8-item RAIL_ITEMS list down to a 500px-tall viewport — if
+          RAIL_ITEMS grows, re-check tooltip clipping before adding scroll back. */}
       <nav className="flex-1 flex flex-col items-center gap-1 w-full px-1.5">
         {items.map(({ to, label, Icon, disabled, badgeCount = 0, end }) => (
           <div key={label} className="relative group w-full flex justify-center">
