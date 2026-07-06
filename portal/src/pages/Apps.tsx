@@ -44,7 +44,7 @@ function DeleteModal({ app, onClose, onDeleted }: { app: AppSummary; onClose: ()
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+      <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4 sm:px-0">
         <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
           <h2 className="text-slate-900 font-bold mb-2" style={{ fontSize: 16 }}>
             Delete "{app.name}"?
@@ -85,7 +85,7 @@ function DeleteModal({ app, onClose, onDeleted }: { app: AppSummary; onClose: ()
       </div>
 
       {showFinal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60]">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] px-4 sm:px-0">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
             <h2 className="text-slate-900 font-bold mb-3" style={{ fontSize: 16 }}>
               Are you absolutely sure?
