@@ -40,14 +40,14 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center font-sans">
-      <div style={{ width: 400 }}>
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center font-sans px-4">
+      <div className="w-full" style={{ maxWidth: 400 }}>
         <a href="/" className="flex items-center gap-1.5 text-slate-400 hover:text-slate-700 no-underline mb-4 transition-colors" style={{ fontSize: 13 }}>
           <span>←</span> Back to home
         </a>
       <div
-        className="bg-white border border-slate-200 shadow-md"
-        style={{ width: 400, padding: 32, borderRadius: 14 }}
+        className="bg-white border border-slate-200 shadow-md w-full p-6 sm:p-8"
+        style={{ borderRadius: 14 }}
       >
         {/* Logo */}
         <div className="flex items-center gap-2.5 mb-6">
