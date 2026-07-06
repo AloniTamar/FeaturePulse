@@ -229,14 +229,17 @@ flowchart TD
         CP --> PROXY --> FP --> BUF --> WM
     end
 
+    subgraph GITHUB ["GitHub Actions (external)"]
+        direction TB
+        SCHED["nightly-cron.yml\ncron: 0 2 * * * (02:00 UTC)"]
+    end
+
     subgraph BACKEND ["Backend · Node.js / Express"]
         direction TB
         ROUTER["Express Router\n+ Zod Validation"]
-        SVC["Service Layer"]
+        SVC["Service Layer\n(runNightlyAggregation)"]
         PRISMA["Prisma ORM"]
-        CRON["Nightly Cron · 02:00 UTC\n(aggregate → classify → TTL)"]
         ROUTER --> SVC --> PRISMA
-        CRON --> SVC
     end
 
     subgraph DB ["PostgreSQL"]
@@ -253,6 +256,7 @@ flowchart TD
     end
 
     WM -->|"POST /api/v1/events/batch\nHTTPS · API Key"| ROUTER
+    SCHED -->|"POST /api/v1/cron/nightly\nBearer CRON_SECRET"| ROUTER
     PORTAL -->|"REST · JWT\nHTTPS"| ROUTER
     PRISMA --> DB
 ```
@@ -266,12 +270,14 @@ sequenceDiagram
     participant App as 📱 Your App
     participant SDK as FeaturePulse SDK
     participant Server as Backend
+    participant GHA as GitHub Actions
     participant Portal as Dashboard
 
     App->>SDK: User taps a UI element
     SDK->>SDK: Fingerprint + buffer the event
     SDK->>Server: Batch upload every 30 min
-    Server->>Server: Nightly — classify all features
+    GHA->>Server: POST /cron/nightly (02:00 UTC, Bearer CRON_SECRET)
+    Server->>Server: Classify all features
     Portal->>Server: Request feature health
     Server-->>Portal: Here are your DEAD features
 ```
