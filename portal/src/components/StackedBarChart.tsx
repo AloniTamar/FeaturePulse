@@ -20,7 +20,7 @@ export default function StackedBarChart({ data }: { data: ScreenRow[] }) {
   }
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', maxWidth: width, height: 'auto', display: 'block' }}>
       {data.map((row, i) => {
         const y     = i * (BAR_H + GAP) + GAP
         const total = row.thriving + row.declining + row.dormant + row.dead || 1

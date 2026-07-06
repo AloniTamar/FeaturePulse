@@ -107,7 +107,7 @@ analyticsRouter.get('/apps/:appId/analytics', jwtAuth, async (req: AuthRequest, 
         featureId: f.id,
         resourceName: f.resourceName,
         screenName: f.screenName,
-        reachPct: Math.round(((aggByFeature.get(f.id)?.uniqueUsers ?? 0) / latestDAU) * 100),
+        reachPct: Math.min(100, Math.round(((aggByFeature.get(f.id)?.uniqueUsers ?? 0) / latestDAU) * 100)),
       }))
       .sort((a, b) => b.reachPct - a.reachPct)
       .slice(0, 10)

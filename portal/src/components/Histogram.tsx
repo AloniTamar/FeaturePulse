@@ -13,7 +13,7 @@ export default function Histogram({ data, height = 160 }: HistogramProps) {
   const barW      = slotW * 0.55
 
   return (
-    <svg viewBox={`0 0 ${W} ${height}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+    <svg viewBox={`0 0 ${W} ${height}`} style={{ width: '100%', maxWidth: W, height: 'auto', display: 'block' }}>
       {data.map((d, i) => {
         const barH = (d.count / maxCount) * INNER_H
         const x    = i * slotW + (slotW - barW) / 2

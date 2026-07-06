@@ -18,7 +18,7 @@ export default function ReachBarChart({ data }: { data: ReachRow[] }) {
   }
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', maxWidth: width, height: 'auto', display: 'block' }}>
       {data.map((row, i) => {
         const y      = i * (BAR_H + GAP) + GAP
         const label  = (row.resourceName ?? row.screenName)
