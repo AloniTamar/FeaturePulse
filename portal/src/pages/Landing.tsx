@@ -17,14 +17,14 @@ export default function Landing() {
 
       {/* ── Nav ── */}
       <header className="sticky top-0 z-50 bg-white border-b border-slate-200" style={{ height: 56 }}>
-        <div className="flex items-center justify-between h-full" style={{ padding: '0 32px' }}>
+        <div className="flex items-center justify-between h-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <div className="flex-shrink-0 overflow-hidden" style={{ width: 30, height: 30, borderRadius: 8 }}>
               <img src="/icon.png" alt="FeaturePulse" style={{ width: 30, height: 30, objectFit: 'cover' }} />
             </div>
             <span className="text-slate-900 font-extrabold" style={{ fontSize: 15, letterSpacing: '-0.3px' }}>FeaturePulse</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
             <a href="/docs" className="text-slate-600 font-medium hover:text-slate-900 transition-colors no-underline" style={{ fontSize: 13 }}>
               Docs
             </a>
@@ -54,12 +54,12 @@ export default function Landing() {
       </header>
 
       {/* ── Hero ── */}
-      <div style={{ background: 'linear-gradient(135deg, #F8FAFF 0%, #EEF2FF 100%)', padding: '80px 24px 72px' }}>
+      <div className="px-4 sm:px-6 py-14 sm:py-16 lg:pt-20 lg:pb-[72px]" style={{ background: 'linear-gradient(135deg, #F8FAFF 0%, #EEF2FF 100%)' }}>
         <div style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center' }}>
           <div className="inline-flex items-center bg-indigo-50 text-indigo-600 font-semibold rounded-full px-3 py-1 mb-5" style={{ fontSize: 12 }}>
             Android SDK
           </div>
-          <h1 className="text-slate-900 font-extrabold mb-5" style={{ fontSize: 44, lineHeight: 1.13, letterSpacing: '-1px' }}>
+          <h1 className="text-slate-900 font-extrabold mb-5 text-[32px] sm:text-[38px] lg:text-[44px] leading-[1.18] sm:leading-[1.15] lg:leading-[1.13]" style={{ letterSpacing: '-1px' }}>
             Stop shipping features<br />nobody uses
           </h1>
           <p className="text-slate-500 mb-8 mx-auto" style={{ fontSize: 17, lineHeight: 1.65, maxWidth: 520 }}>
@@ -82,7 +82,7 @@ export default function Landing() {
       <div className="border-b border-t border-slate-100" style={{ padding: '56px 24px', background: '#FAFAFA' }}>
         <div style={{ maxWidth: 900, margin: '0 auto' }}>
           <p className="text-center text-slate-400 font-bold uppercase mb-10" style={{ fontSize: 11, letterSpacing: '0.1em' }}>How it works</p>
-          <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div className="grid gap-6 grid-cols-1 sm:grid-cols-3">
             {[
               { n: '01', title: 'Add the SDK', body: 'One Gradle dependency and two lines in AndroidManifest.xml. No Application subclass changes needed.' },
               { n: '02', title: 'Events flow in', body: 'Touch events are intercepted via Window.Callback proxy and batched every 30 minutes using WorkManager.' },
@@ -99,10 +99,10 @@ export default function Landing() {
       </div>
 
       {/* ── Best-fit categories ── */}
-      <div style={{ maxWidth: 960, margin: '0 auto', padding: '64px 24px 100px' }}>
+      <div className="px-4 sm:px-6 pt-12 sm:pt-16 pb-32 sm:pb-28 lg:pb-[100px]" style={{ maxWidth: 960, margin: '0 auto' }}>
         <p className="text-slate-400 font-bold uppercase mb-2 text-center" style={{ fontSize: 11, letterSpacing: '0.1em' }}>Best-fit apps</p>
         <h2 className="text-slate-900 font-extrabold text-center mb-10" style={{ fontSize: 26, letterSpacing: '-0.4px' }}>Most valuable for feature-rich apps</h2>
-        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
           {CATEGORIES.map(({ name, color, bg, reason, examples }) => (
             <div key={name} className="group relative bg-white rounded-xl border border-slate-200 p-5 overflow-hidden transition-shadow hover:shadow-md" style={{ cursor: 'default' }}>
               {/* Normal content — blurs behind the overlay on hover */}
@@ -135,8 +135,8 @@ export default function Landing() {
       </div>
 
       {/* ── Footer ── */}
-      <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-100 bg-slate-50/95 backdrop-blur-sm" style={{ padding: '12px 32px' }}>
-        <div className="flex items-center justify-between" style={{ fontSize: 12 }}>
+      <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-100 bg-slate-50/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between" style={{ fontSize: 12 }}>
           <div className="flex items-center gap-2">
             <div className="flex-shrink-0 overflow-hidden" style={{ width: 20, height: 20, borderRadius: 5 }}>
               <img src="/icon.png" alt="" style={{ width: 20, height: 20, objectFit: 'cover' }} />
