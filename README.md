@@ -30,7 +30,9 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 
 ## Demo Video
 
-[▶ Watch the FeaturePulse launch video](docs/featurepulse-launch.mp4)
+![FeaturePulse launch video](docs/featurepulse-launch.gif)
+
+[▶ Watch with sound (mp4)](docs/featurepulse-launch.mp4)
 
 ---
 
