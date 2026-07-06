@@ -136,7 +136,8 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'PUT', path: '/apps/:appId/config', auth: 'JWT', desc: 'Update remote SDK config (sync interval, sampling rate)',
     details: {
-      request: `{ "syncIntervalMinutes": 15, "samplingRate": 0.5 }`,
+      description: 'The request body is merged as-is into an unvalidated JSON column — field names must exactly match what GET /apps/config?appId=<id> returns (e.g. syncIntervalMs, not syncIntervalMinutes), or the value is stored but silently has no effect on the SDK.',
+      request: `{ "syncIntervalMs": 900000, "samplingRate": 0.5 }`,
       response: 'Updated config object',
     },
   },
