@@ -209,12 +209,17 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'GET', path: '/apps/:appId/insights', auth: 'JWT', desc: 'AI health summary + action bullets (requires AI Insights enabled)',
     details: {
-      response: `{
+      description: 'Returns 200 even when no insight could be produced — check the unavailable flag rather than relying on an error status.',
+      response: `// success:
+{
   "summary": "Your app's engagement dropped 18% this week...",
   "bullets": ["Remove btn_share — 0 interactions in 45 days", "..."],
   "generatedAt": "2026-06-30T02:00:00Z"
-}`,
-      errors: '404 AI Insights not enabled · 503 OpenRouter unavailable',
+}
+
+// or, when nightly mode has no stored insight yet, or on-demand generation fails:
+{ "unavailable": true, "reason": "No insights generated yet — check back after 02:00 UTC." }`,
+      errors: '404 AI Insights not enabled for this app · 503 unexpected server error',
     },
   },
   // Features
