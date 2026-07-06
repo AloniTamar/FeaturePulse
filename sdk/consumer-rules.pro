@@ -1,7 +1,7 @@
 # FeaturePulse SDK consumer rules
--keep class io.featurepulse.sdk.** { *; }
--keepclassmembers class io.featurepulse.sdk.** { *; }
--dontwarn io.featurepulse.sdk.**
+-keep class com.featurepulse.** { *; }
+-keepclassmembers class com.featurepulse.** { *; }
+-dontwarn com.featurepulse.**
 
 # OkHttp (transitive dependency)
 -dontwarn okhttp3.**
