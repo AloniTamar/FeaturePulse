@@ -28,5 +28,9 @@ dist/
 # Worktrees
 .worktrees/
 
+# Claude Code local config
+.claude/
+CLAUDE.md
+
 # External repos (not part of this project)
 /hyperframe/
