@@ -34,7 +34,9 @@
       "Bash(cat)",
       "Read(//tmp/**)",
       "Bash(node /tmp/check_nan.js)",
-      "Bash(cat > *)"
+      "Bash(cat > *)",
+      "Bash(curl -fsSL https://static.heygen.ai/cli/install.sh)",
+      "Bash(bash)"
     ],
     "additionalDirectories": [
       "/Users/tamaraloni/Desktop/Study/YearC/SemesterB/CellularSeminar/FeaturePulse/docs/superpowers/specs",

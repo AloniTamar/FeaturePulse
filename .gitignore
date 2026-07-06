@@ -27,3 +27,6 @@ dist/
 
 # Worktrees
 .worktrees/
+
+# External repos (not part of this project)
+/hyperframe/
