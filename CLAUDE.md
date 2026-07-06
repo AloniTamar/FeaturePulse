@@ -13,8 +13,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Current artifacts:**
 - `FEATUREPULSE.md` — complete technical specification (single source of truth for all design decisions)
 - `FeaturePulse_Presentation.html` — self-contained presentation (HTML/CSS/JS, no build step)
-- `docs/superpowers/specs/` — design specs for in-progress work
-- `docs/superpowers/plans/` — implementation plans for in-progress work
 
 ## What Is Built
 
