@@ -8,7 +8,7 @@ export default function PrivacyPolicy() {
 
       {/* ── Top nav ── */}
       <header className="sticky top-0 z-50 bg-white border-b border-slate-200" style={{ height: 56 }}>
-        <div className="flex items-center justify-between h-full" style={{ padding: '0 32px' }}>
+        <div className="flex items-center justify-between h-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <a href="/" className="flex items-center gap-2.5 no-underline">
               <div className="flex-shrink-0 overflow-hidden" style={{ width: 30, height: 30, borderRadius: 8 }}>
@@ -56,7 +56,7 @@ export default function PrivacyPolicy() {
       </header>
 
       {/* ── Content ── */}
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '48px 24px 100px' }}>
+      <div className="px-4 sm:px-6 pt-10 sm:pt-12 pb-24 lg:pb-[100px]" style={{ maxWidth: 720, margin: '0 auto' }}>
         <a href="/" className="flex items-center gap-1.5 text-slate-400 hover:text-slate-700 no-underline mb-6 transition-colors" style={{ fontSize: 13 }}>
           <span>←</span> Back to home
         </a>
@@ -69,8 +69,8 @@ export default function PrivacyPolicy() {
           <p className="text-slate-600 mb-4" style={{ fontSize: 14, lineHeight: 1.7 }}>
             The FeaturePulse SDK collects the following data from end-users of apps that integrate it:
           </p>
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-4">
-            <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto mb-4">
+            <table className="w-full" style={{ borderCollapse: 'collapse', minWidth: 480 }}>
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-100">
                   {['Data', 'Description'].map(h => (
@@ -123,8 +123,8 @@ export default function PrivacyPolicy() {
 
         <section className="mb-10">
           <h2 className="text-slate-900 font-bold mb-3" style={{ fontSize: 17 }}>Who we share data with</h2>
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full" style={{ borderCollapse: 'collapse', minWidth: 480 }}>
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-100">
                   {['Provider', 'Purpose', 'DPA'].map(h => (
@@ -179,8 +179,8 @@ export default function PrivacyPolicy() {
       </div>
 
       {/* ── Footer ── */}
-      <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-100 bg-slate-50/95 backdrop-blur-sm" style={{ padding: '12px 32px' }}>
-        <div className="flex items-center justify-between" style={{ fontSize: 12 }}>
+      <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-100 bg-slate-50/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between" style={{ fontSize: 12 }}>
           <div className="flex items-center gap-2">
             <div className="flex-shrink-0 overflow-hidden" style={{ width: 20, height: 20, borderRadius: 5 }}>
               <img src="/icon.png" alt="" style={{ width: 20, height: 20, objectFit: 'cover' }} />
