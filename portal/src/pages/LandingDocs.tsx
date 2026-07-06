@@ -667,13 +667,13 @@ export default function LandingDocs() {
                     ))}
                   </div>
                   <p className="text-slate-400 text-center mt-3" style={{ fontSize: 11.5 }}>
-                    Recovery to THRIVING is possible from any state when the interaction rate rises above 5%.
+                    Recovery to THRIVING happens whenever a feature no longer matches DEAD, DORMANT, or DECLINING — there's no fixed recovery-rate threshold.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-3">
                   {[
-                    { state: 'THRIVING',  color: '#16A34A', bg: '#DCFCE7', rule: 'Interaction rate > 5% and stable or growing.',                          detail: 'Default state for newly discovered features.' },
+                    { state: 'THRIVING',  color: '#16A34A', bg: '#DCFCE7', rule: 'Default / fallthrough state — reached whenever DEAD, DORMANT, and DECLINING all fail to match.', detail: 'Newly discovered features start here; features also return here once usage is no longer dropping >20% WoW, sub-1% for the DORMANT window, or zero for the DEAD window.' },
                     { state: 'DECLINING', color: '#CA8A04', bg: '#FEF9C3', rule: 'Interaction rate dropped more than 20% week-over-week.',                  detail: 'Early warning — compared to the previous 7-day window.' },
                     { state: 'DORMANT',   color: '#94A3B8', bg: '#F1F5F9', rule: 'Interaction rate below 1% for 14+ consecutive days.',                    detail: 'Threshold configurable in Settings. Sustained low usage.' },
                     { state: 'DEAD',      color: '#DC2626', bg: '#FEE2E2', rule: 'Zero interactions across all users for 30+ consecutive days.',           detail: 'Threshold configurable in Settings. Safe to remove from the app.' },

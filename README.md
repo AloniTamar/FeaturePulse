@@ -299,11 +299,13 @@ stateDiagram-v2
     DECLINING --> DORMANT  : Rate below 1% for 14+ consecutive days
     DORMANT   --> DEAD     : Zero interactions for 30+ consecutive days
 
-    DECLINING --> THRIVING : Rate recovers above 5%
-    DORMANT   --> THRIVING : Rate recovers above 5%
-    DEAD      --> THRIVING : Rate recovers above 5%
+    DECLINING --> THRIVING : No longer matches DEAD, DORMANT, or DECLINING
+    DORMANT   --> THRIVING : No longer matches DEAD, DORMANT, or DECLINING
+    DEAD      --> THRIVING : No longer matches DEAD, DORMANT, or DECLINING
 ```
 
+> THRIVING is a fallthrough state, not a rate threshold. `determineState()` checks DEAD, then DORMANT, then DECLINING in order; anything that matches none of them is THRIVING. There is no fixed "recovery rate" — a feature can return to THRIVING from DEAD the moment it gets any interaction, as long as the last DORMANT-window weeks aren't all below 1% and the week-over-week change isn't a >20% drop.
+>
 > DORMANT and DEAD day-count thresholds are configurable per app in **Settings → Classification Thresholds**.
 
 ---
