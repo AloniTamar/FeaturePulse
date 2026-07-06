@@ -1,5 +1,5 @@
 // server/tests/classification.test.ts
-import { determineState, calculateDecayRate } from '../src/services/classification'
+import { determineState, calculateDecayRate, daysSinceLastActivity } from '../src/services/classification'
 
 describe('determineState', () => {
   test('DEAD when 30+ days no interactions', () => {
@@ -49,6 +49,28 @@ describe('determineState', () => {
   test('DORMANT threshold is configurable — 1 week with custom threshold', () => {
     const rates = [{ week: 1, rate: 0.005 }]
     expect(determineState(0.005, rates, 5, { deadDays: 30, dormantWeeks: 1 })).toBe('DORMANT')
+  })
+})
+
+describe('daysSinceLastActivity', () => {
+  test('uses lastInteraction when present', () => {
+    const now = new Date('2026-07-06T00:00:00Z')
+    const lastInteraction = new Date('2026-07-01T00:00:00Z') // 5 days before now
+    const firstSeen = new Date('2026-01-01T00:00:00Z')
+    expect(daysSinceLastActivity(lastInteraction, firstSeen, now)).toBe(5)
+  })
+
+  test('falls back to firstSeen when never interacted with', () => {
+    const now = new Date('2026-07-06T00:00:00Z')
+    const firstSeen = new Date('2026-06-01T00:00:00Z') // 35 days before now
+    expect(daysSinceLastActivity(null, firstSeen, now)).toBe(35)
+  })
+
+  test('a feature never interacted with, first seen 35 days ago, classifies as DEAD', () => {
+    const now = new Date('2026-07-06T00:00:00Z')
+    const firstSeen = new Date('2026-06-01T00:00:00Z')
+    const days = daysSinceLastActivity(null, firstSeen, now)
+    expect(determineState(0, [], days)).toBe('DEAD')
   })
 })
 

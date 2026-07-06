@@ -7,6 +7,18 @@ export interface WeeklyRate {
   rate: number
 }
 
+/** Days since a feature was last touched. Falls back to firstSeen when it has
+ *  never been interacted with, so features that are DEAD from day one aren't
+ *  mistaken for "no signal yet". */
+export function daysSinceLastActivity(
+  lastInteraction: Date | null,
+  firstSeen: Date,
+  now: Date = new Date()
+): number {
+  const reference = lastInteraction ?? firstSeen
+  return Math.floor((now.getTime() - reference.getTime()) / 86_400_000)
+}
+
 export function determineState(
   currentRate: number,
   weeklyRates: WeeklyRate[],
@@ -67,9 +79,7 @@ export async function classifyAllFeatures(appId: string): Promise<void> {
   const stateChanges: { featureId: string; oldState: string; newState: string }[] = []
   for (const feature of features) {
     const rates = weeklyByFeature.get(feature.id) ?? []
-    const daysSince = feature.lastInteraction
-      ? Math.floor((Date.now() - feature.lastInteraction.getTime()) / 86_400_000)
-      : null
+    const daysSince = daysSinceLastActivity(feature.lastInteraction, feature.firstSeen)
     const currentRate = rates.length > 0 ? rates[rates.length - 1].rate : 0
     const newState = determineState(currentRate, rates, daysSince, thresholds)
     if (newState !== feature.state) {
