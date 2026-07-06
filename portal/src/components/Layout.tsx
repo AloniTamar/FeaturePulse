@@ -254,7 +254,7 @@ function Topbar({ lastSynced, onOpenDrawer }: { lastSynced: Date | null; onOpenD
         style={{ width: 40, height: 40 }}
         aria-label="Open menu"
       >
-        <HamburgerIcon className="w-4.5 h-4.5" />
+        <HamburgerIcon className="w-5 h-5" />
       </button>
       {activeApp && (
         <>
@@ -397,7 +397,7 @@ function IconRailSidebar({ deadCount }: { deadCount: number }) {
           <div key={label} className="relative group w-full flex justify-center">
             {disabled ? (
               <div className="flex items-center justify-center rounded-lg text-slate-300 cursor-not-allowed" style={{ width: 40, height: 40 }}>
-                <Icon className="w-4.5 h-4.5" />
+                <Icon className="w-5 h-5" />
               </div>
             ) : (
               <NavLink
@@ -410,7 +410,7 @@ function IconRailSidebar({ deadCount }: { deadCount: number }) {
                 }
                 style={{ width: 40, height: 40 }}
               >
-                <Icon className="w-4.5 h-4.5" />
+                <Icon className="w-5 h-5" />
                 {badgeCount > 0 && (
                   <span className="absolute top-0.5 right-0.5 bg-red-500 rounded-full" style={{ width: 6, height: 6 }} />
                 )}
