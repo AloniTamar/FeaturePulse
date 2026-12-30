@@ -108,11 +108,13 @@ FeaturePulse.setDebugMode(true)
 
 Expected Logcat output:
 ```
-[FeaturePulse] Initialized with appId: your_app_id_here
-[FeaturePulse] Scanning MainActivity — found 14 interactive elements
-[FeaturePulse] Recorded TAP on btn_checkout (MainActivity)
-[FeaturePulse] Buffer at 3/500 — next sync in 28 min
+Initialized with appId: your_app_id_here
+Scanning MainActivity, found 14 interactive elements
+Recorded TAP on btn_checkout (MainActivity), 3 buffered
+Registered 14 features
 ```
+
+To leave something out, call `FeaturePulse.ignore(R.id.some_view)` or `FeaturePulse.ignoreScreen("DebugActivity")`.
 
 > **ProGuard / R8:** Add these rules to `proguard-rules.pro`:
 > ```proguard
@@ -435,6 +437,13 @@ In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored i
 - **Feature ID is a content hash:** `Feature.id` is `SHA256(screenName + resourceId)` — the fingerprint. This means the same button is always the same feature regardless of when it was first seen or which session reported it. No deduplication step needed at ingestion time.
 - **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row is created (if the SDK sends a batch before the discover call completes). Using a string fingerprint instead of a foreign key avoids a race condition at ingestion.
 - **Thresholds stored on `App`:** DORMANT and DEAD thresholds are per-app rather than global, because a settings screen and a checkout button should not share the same threshold. A settings screen that's tapped once a month may be healthy; a checkout button with the same rate is alarming.
+
+## License
+
+Copyright 2026 Tamar Aloni. FeaturePulse is open source, under two licenses:
+
+- **Android SDK (`sdk/`) and demo app (`demo-app/`):** [Apache License 2.0](sdk/LICENSE). You can ship the SDK inside a commercial, closed-source app.
+- **Everything else, including the server and the portal:** [GNU AGPL v3.0](LICENSE). You can self-host it freely. If you change it and offer it to others over a network, you must publish your changes.
 
 ---
 

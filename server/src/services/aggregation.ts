@@ -33,6 +33,8 @@ export async function aggregateDay(appId: string, date: Date): Promise<void> {
     WHERE "appId" = ${appId}
       AND "timestamp" >= ${startOfDay}
       AND "timestamp" < ${endOfDay}
+      -- Events may arrive for a feature that was never registered; DailyAggregate requires one
+      AND EXISTS (SELECT 1 FROM "Feature" f WHERE f."id" = "RawEvent"."featureId")
     GROUP BY "featureId"
   `
 
@@ -135,7 +137,24 @@ async function updateWeeklyAggregates(appId: string, date: Date): Promise<void> 
   )
 }
 
-export async function runNightlyAggregation(appIds?: string[]): Promise<void> {
+/** Classification decides DEAD from lastInteraction, so it must be current before classifying. */
+export async function updateLastInteractions(appId: string): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "Feature" f
+    SET "lastInteraction" = e."latest"
+    FROM (
+      SELECT "featureId", MAX("timestamp") AS "latest"
+      FROM "RawEvent"
+      WHERE "appId" = ${appId} AND "eventType" != 'IMPRESSION'
+      GROUP BY "featureId"
+    ) e
+    WHERE f."id" = e."featureId"
+      AND (f."lastInteraction" IS NULL OR f."lastInteraction" < e."latest")
+  `
+}
+
+/** Processes every app even if some fail, and returns the ids of the apps that failed. */
+export async function runNightlyAggregation(appIds?: string[]): Promise<string[]> {
   console.log('[Cron] Starting nightly aggregation…')
   const yesterday = new Date()
   yesterday.setUTCDate(yesterday.getUTCDate() - 1)
@@ -145,12 +164,20 @@ export async function runNightlyAggregation(appIds?: string[]): Promise<void> {
     select: { id: true, eventRetentionDays: true, aiInsightsEnabled: true, aiInsightsMode: true },
   })
 
+  const failed: string[] = []
   for (const app of apps) {
-    await aggregateDay(app.id, yesterday)
-    await classifyAllFeatures(app.id)
+    try {
+      await aggregateDay(app.id, yesterday)
+      await updateLastInteractions(app.id)
+      await classifyAllFeatures(app.id)
 
-    const cutoff = new Date(Date.now() - (app.eventRetentionDays ?? 7) * 86_400_000)
-    await prisma.rawEvent.deleteMany({ where: { appId: app.id, timestamp: { lt: cutoff } } })
+      const cutoff = new Date(Date.now() - (app.eventRetentionDays ?? 7) * 86_400_000)
+      await prisma.rawEvent.deleteMany({ where: { appId: app.id, timestamp: { lt: cutoff } } })
+    } catch (e) {
+      console.error(`[Cron] Aggregation failed for ${app.id}:`, e)
+      failed.push(app.id)
+      continue
+    }
 
     if (app.aiInsightsEnabled && app.aiInsightsMode === 'nightly') {
       await generateAndSaveInsights(app.id).catch(e =>
@@ -159,5 +186,6 @@ export async function runNightlyAggregation(appIds?: string[]): Promise<void> {
     }
   }
 
-  console.log('[Cron] Done.')
+  console.log(`[Cron] Done. ${apps.length - failed.length}/${apps.length} apps processed.`)
+  return failed
 }

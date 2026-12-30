@@ -4,8 +4,15 @@ package com.featurepulse.internal.lifecycle
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.fragment.app.FragmentActivity
-import com.featurepulse.PulseConfig
+import com.featurepulse.internal.PulseLog
+import com.featurepulse.internal.discovery.DiscoveryQueue
+import com.featurepulse.internal.discovery.IgnoreRules
+import com.featurepulse.internal.discovery.ScreenRegistry
 import com.featurepulse.internal.discovery.ViewTreeScanner
 import com.featurepulse.internal.tracking.EventRecorder
 import com.featurepulse.internal.tracking.TouchInterceptor
@@ -14,35 +21,33 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.WeakHashMap
 
 internal class ActivityTracker(
-    private val config: PulseConfig,
+    private val screens: ScreenRegistry,
+    private val rules: IgnoreRules,
+    private val discoveries: DiscoveryQueue,
     private val eventRecorder: EventRecorder,
     private val visibilityTracker: VisibilityTracker,
     private val scope: CoroutineScope,
-    private val onScreenChanged: (String) -> Unit = {}
+    private val isActive: () -> Boolean
 ) : Application.ActivityLifecycleCallbacks {
 
-    private val registeredActivities = java.util.WeakHashMap<Activity, Boolean>()
+    private companion object { const val RESCAN_DELAY_MS = 500L }
+
+    private val scanner = ViewTreeScanner(screens, rules)
+    private val handler = Handler(Looper.getMainLooper())
+    private val fragmentTracked = WeakHashMap<Activity, Boolean>()
+    private var watched: WatchedScreen? = null
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = trackFragments(activity)
 
     override fun onActivityResumed(activity: Activity) {
         val screenName = activity.javaClass.simpleName
-        if (config.excludedScreens.contains(screenName)) return
-        onScreenChanged(screenName)
+        screens.currentActivityScreen = screenName
+        trackFragments(activity)
 
         val root = activity.window.decorView
-
-        // Scan view tree off main thread
-        scope.launch(Dispatchers.Default) {
-            try {
-                val elements = ViewTreeScanner.scan(root, screenName)
-                withContext(Dispatchers.Main) {
-                    visibilityTracker.trackViews(elements.map { it.first })
-                }
-            } catch (_: Exception) {
-                // View tree read on background thread can rarely race with layout; skip this scan
-            }
-        }
 
         // Wrap Window.Callback only once
         val cb = activity.window.callback
@@ -54,21 +59,83 @@ internal class ActivityTracker(
             )
         }
 
-        // Register fragment callbacks once per activity instance
-        if (activity is FragmentActivity && !registeredActivities.containsKey(activity)) {
-            registeredActivities[activity] = true
-            activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
-                FragmentTracker(config, eventRecorder, visibilityTracker, scope),
-                true  // recursive = track nested fragments
-            )
-        }
+        watched?.stop()
+        watched = WatchedScreen(root, screenName).also { it.start() }
     }
 
     override fun onActivityPaused(activity: Activity) {
-        visibilityTracker.onScreenChanged()
+        // The next activity may already have resumed (multi-window); only stop our own screen
+        if (watched?.root === activity.window.decorView) {
+            watched?.stop()
+            watched = null
+            visibilityTracker.onScreenChanged()
+        }
     }
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+    private fun trackFragments(activity: Activity) {
+        if (activity !is FragmentActivity || fragmentTracked.containsKey(activity)) return
+        fragmentTracked[activity] = true
+        activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
+            FragmentTracker(screens, visibilityTracker) { watched?.requestScan() },
+            true  // recursive = track nested fragments
+        )
+    }
+
+    /** Rescans after scrolling and layout changes, so content below the fold is counted when reached. */
+    private inner class WatchedScreen(val root: View, val screenName: String) :
+        ViewTreeObserver.OnScrollChangedListener, ViewTreeObserver.OnGlobalLayoutListener {
+
+        private var stopped = false
+        private var scanQueued = false
+        private val scanRunnable = Runnable {
+            scanQueued = false
+            scan()
+        }
+
+        fun start() {
+            root.viewTreeObserver.addOnScrollChangedListener(this)
+            root.viewTreeObserver.addOnGlobalLayoutListener(this)
+            scan()
+        }
+
+        fun stop() {
+            stopped = true
+            handler.removeCallbacks(scanRunnable)
+            val observer = root.viewTreeObserver
+            if (observer.isAlive) {
+                observer.removeOnScrollChangedListener(this)
+                observer.removeOnGlobalLayoutListener(this)
+            }
+        }
+
+        override fun onScrollChanged() = requestScan()
+        override fun onGlobalLayout()  = requestScan()
+
+        fun requestScan() {
+            if (stopped || scanQueued) return
+            scanQueued = true
+            handler.postDelayed(scanRunnable, RESCAN_DELAY_MS)
+        }
+
+        private fun scan() {
+            if (!isActive()) return
+            // Scan view tree off main thread
+            scope.launch(Dispatchers.Default) {
+                try {
+                    val elements = scanner.scan(root, screenName)
+                    if (!isActive()) return@launch
+                    discoveries.add(elements.map { it.second })
+                    PulseLog.d { "Scanning $screenName, found ${elements.size} interactive elements" }
+                    withContext(Dispatchers.Main) {
+                        if (!stopped) visibilityTracker.trackElements(elements)
+                    }
+                } catch (_: Exception) {
+                    // View tree read on background thread can rarely race with layout; skip this scan
+                }
+            }
+        }
+    }
+
     override fun onActivityStarted(activity: Activity) {}
     override fun onActivityStopped(activity: Activity) {}
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}

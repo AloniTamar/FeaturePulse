@@ -47,7 +47,8 @@ app.post('/api/v1/cron/nightly', async (req, res) => {
     return res.status(401).json({ error: 'Unauthorized' })
   }
   try {
-    await runNightlyAggregation()
+    const failed = await runNightlyAggregation()
+    if (failed.length > 0) return res.status(500).json({ error: `Aggregation failed for ${failed.length} app(s)` })
     res.json({ ok: true, message: 'Aggregation complete' })
   } catch (err) {
     logger.error({ err }, 'Nightly aggregation failed')
@@ -58,7 +59,8 @@ app.post('/api/v1/cron/nightly', async (req, res) => {
 app.post('/api/v1/cron/trigger', jwtAuth, async (req: AuthRequest, res) => {
   try {
     const ownedApps = await prisma.app.findMany({ where: { userId: req.userId }, select: { id: true } })
-    await runNightlyAggregation(ownedApps.map(a => a.id))
+    const failed = await runNightlyAggregation(ownedApps.map(a => a.id))
+    if (failed.length > 0) return res.status(500).json({ error: `Aggregation failed for ${failed.length} app(s)` })
     res.json({ ok: true, message: 'Aggregation complete' })
   } catch (err) {
     logger.error({ err }, 'Manual cron trigger failed')

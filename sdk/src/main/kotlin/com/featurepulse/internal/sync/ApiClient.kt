@@ -3,6 +3,8 @@ package com.featurepulse.internal.sync
 
 import com.featurepulse.PulseConfig
 import com.featurepulse.internal.model.BatchPayload
+import com.featurepulse.internal.model.DiscoverPayload
+import com.featurepulse.internal.model.DiscoveredElement
 import com.featurepulse.internal.model.RawEvent
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -30,9 +32,17 @@ internal class ApiClient(private val config: PulseConfig) {
             sdkVersion = "1.0.0",
             events     = events
         )
-        val body = gson.toJson(payload).toRequestBody(JSON)
+        post("/api/v1/events/batch", payload)
+    }
+
+    suspend fun registerFeatures(elements: List<DiscoveredElement>) = withContext(Dispatchers.IO) {
+        post("/api/v1/events/discover", DiscoverPayload(elements))
+    }
+
+    private fun post(path: String, payload: Any) {
+        val body = gson.newBuilder().serializeNulls().create().toJson(payload).toRequestBody(JSON)
         val request = Request.Builder()
-            .url("${config.serverUrl}/api/v1/events/batch")
+            .url("${config.serverUrl}$path")
             .header("X-API-Key", config.apiKey)
             .post(body)
             .build()

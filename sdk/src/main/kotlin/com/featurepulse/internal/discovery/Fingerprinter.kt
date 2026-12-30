@@ -2,9 +2,24 @@ package com.featurepulse.internal.discovery
 
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.RecyclerView
+import com.featurepulse.internal.model.DiscoveredElement
 import java.security.MessageDigest
 
 internal object Fingerprinter {
+
+    internal fun describe(view: View, screenName: String): DiscoveredElement {
+        val viewClass = view.javaClass.simpleName
+        val resourceName = getResourceName(view)
+        val hierarchyPath = getHierarchyPath(view)
+        return DiscoveredElement(
+            featureId     = generate(screenName, resourceName, viewClass, hierarchyPath),
+            viewClass     = viewClass,
+            resourceName  = resourceName,
+            screenName    = screenName,
+            hierarchyPath = hierarchyPath
+        )
+    }
 
     internal fun generate(screenName: String, resourceName: String?, viewClass: String, hierarchyPath: String): String {
         val input = if (resourceName != null) {
@@ -28,7 +43,8 @@ internal object Fingerprinter {
         var parent = view.parent
         while (parent is ViewGroup) {
             val vg: ViewGroup = parent
-            val index = (0 until vg.childCount)
+            // List rows are recycled and reordered, so every row counts as the same feature
+            val index = if (vg is RecyclerView) "*" else (0 until vg.childCount)
                 .firstOrNull { vg.getChildAt(it) === current } ?: 0
             parts.addFirst("${current.javaClass.simpleName}[$index]")
             current = vg
