@@ -14,6 +14,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "FP_API_KEY", "\"${project.findProperty("FP_API_KEY") ?: ""}\"")
+        // A local server, seen from the emulator: ./gradlew :demo-app:installDebug -PFP_SERVER_URL=http://10.0.2.2:3000
+        buildConfigField("String", "FP_SERVER_URL", "\"${project.findProperty("FP_SERVER_URL") ?: "https://featurepulse-production-d81d.up.railway.app"}\"")
         buildConfigField("String", "FP_APP_ID",  "\"${project.findProperty("FP_APP_ID")  ?: ""}\"")
     }
     buildFeatures { viewBinding = true; buildConfig = true }
