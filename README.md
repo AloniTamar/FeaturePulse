@@ -2,7 +2,7 @@
 
 # FeaturePulse
 
-**Automatically detect unused UI elements in Android apps — zero instrumentation, zero manual tagging.**
+**See which features of your Android app you can remove, and why.**
 
 ![Platform](https://img.shields.io/badge/platform-Android%205.0%2B-green)
 ![Min SDK](https://img.shields.io/badge/Min%20SDK-API%2021-blue)
@@ -11,7 +11,7 @@
 
 </div>
 
-FeaturePulse is an Android SDK that intercepts touch events at the window level, fingerprints every interactive UI element, and tracks whether users actually interact with it. Features nobody touches are automatically classified as **DEAD** — giving developers a clear, data-driven kill list with no manual tagging required.
+FeaturePulse is an Android SDK that intercepts touch events at the window level, fingerprints every interactive UI element, and counts how many people see it and how many use it. Every feature gets a reason, such as *seen but ignored* or *not reached*, and the ones that could go are listed with the numbers behind them.
 
 ---
 
@@ -19,10 +19,12 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 
 - **Zero instrumentation** — wraps `Window.Callback` via the Proxy pattern; no changes to Activities, Fragments, or XML layouts
 - **Automatic fingerprinting** — identifies every UI element by `SHA256(screenName + resourceId)`, with a hierarchy-path fallback for dynamic views with no resource ID
-- **State machine classification** — features progress through `THRIVING → DECLINING → DORMANT → DEAD` based on real interaction data; runs nightly at 02:00 UTC
+- **Reasons, not scores** — each feature is *not reached*, *seen but ignored*, *abandoned*, *in use*, *essential* or *not enough data*, checked nightly at 02:00 UTC
+- **Decisions that stick** — remove, keep or check again; a decided feature is not suggested again
+- **Debug builds don't count** — they report which elements exist, but developers are not counted as users
 - **Efficient event pipeline** — events are sent every 30 min via WorkManager, or as soon as 500 are waiting; up to 2,000 are kept while offline, and saved to SharedPreferences when the app goes to the background
-- **AI-powered insights** — optional per-app health summaries and action bullets via Gemma (OpenRouter), available in nightly pre-computed or on-demand mode
-- **Configurable thresholds** — DORMANT and DEAD day-count thresholds are adjustable per app from the portal Settings page
+- **AI-powered insights** — optional per-app summaries and action bullets via Gemma (OpenRouter), available in nightly pre-computed or on-demand mode
+- **Configurable thresholds** — the number of days, the number of people and both percentages are set per app
 - **Multi-app support** — one account, multiple apps; each with its own API key, dashboard, and analytics
 - **Privacy-safe** — no PII collected; events contain only element fingerprints and anonymous session IDs
 
@@ -36,22 +38,9 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 
 ---
 
-## Screenshots
+## What it looks like
 
-### Dashboard
-![Dashboard](docs/screenshots/dashboard.png)
-
-### Features List
-![Features](docs/screenshots/features.png)
-
-### Feature Detail
-![Feature Detail](docs/screenshots/feature-detail.png)
-
-### Transitions
-![Transitions](docs/screenshots/transitions.png)
-
-### Analytics
-![Analytics](docs/screenshots/analytics.png)
+![Removal candidates](docs/screenshots/removal.png)
 
 ---
 
@@ -106,7 +95,7 @@ Enable debug logging in a debug build:
 FeaturePulse.setDebugMode(true)
 ```
 
-Expected Logcat output:
+Expected Logcat output in a release build:
 ```
 Initialized with appId: your_app_id_here
 Scanning MainActivity, found 14 interactive elements
@@ -115,6 +104,8 @@ Registered 14 features
 ```
 
 To leave something out, call `FeaturePulse.ignore(R.id.some_view)` or `FeaturePulse.ignoreScreen("DebugActivity")`. Ignoring an activity also ignores the fragments inside it.
+
+**Debug builds** only register which elements exist, and log `Saw TAP on btn_checkout (MainActivity), not counted in a debug build`. Opening your screens in a debug build is also how the server learns about elements that no user has reached yet. To try the whole flow from a debug build, use `setCountDebugEvents(true)`, or `<meta-data android:name="com.featurepulse.sdk.COUNT_DEBUG_EVENTS" android:value="true" />`.
 
 When a user opts out, call `FeaturePulse.disable()`. It deletes unsent data and stays off after restarts, until you call `FeaturePulse.enable()`.
 
@@ -159,40 +150,46 @@ Column(Modifier.featurePulseScreen("Checkout")) {          // names the screen
 
 Go to **Apps** to see all your apps. Click **New App** to add one. Each app gets its own API key and dashboard. The API key is shown once at creation — copy it before leaving the page. You can rotate it later from **Settings** if needed.
 
-### Read the Dashboard
+### See what can be removed
 
-The Dashboard shows:
-- Feature counts by state (THRIVING / DECLINING / DORMANT / DEAD)
-- The 10 most recent state transitions
-- A daily interaction-rate trend chart
+The **Removal** page has one card per candidate: how many people saw it, how many used it, the reason, and how sure FeaturePulse is. Warnings say what to check first, for example that an element has no stable ID.
 
-Click **Run Cron Now** to trigger classification immediately without waiting for the 02:00 UTC run.
+Decide on each one:
+- **Remove**: approved for removal. Nothing changes in your app. If people start using it again, the page says so.
+- **Keep**: not suggested again.
+- **Check again**: comes back after another look-back period.
+- **Essential**: rarely used on purpose, such as account recovery. Never suggested.
 
-### Work with the Features list
+Features are checked at 02:00 UTC. **Check now** does it right away.
 
-The Features page lists every discovered UI element with its current state, interaction rate, and last-seen date. Use the state filter to focus on DEAD or DECLINING features. Click any feature to see its full state-change timeline.
+### How a feature gets its reason
 
-Mark a feature as **Ignored** to exclude it from future classification — useful for system UI or intentionally low-traffic elements. Export the full list as CSV or JSON from the toolbar.
+Everything is counted in different people over the look-back period (30 days by default), not in taps. The first rule that fits wins:
 
-### Analytics page
+| Reason | When |
+|---|---|
+| Essential | Your team marked it |
+| Not enough data | Watched for less than the period, or fewer than 100 people used the app |
+| Abandoned | At least 80% of the people who used it have not used it in this period though they still use the app, and fewer than 1% of the active people use it now |
+| Not reached | Fewer than 1% of the active people saw it |
+| In use | At least 1% of the people who saw it used it |
+| Not enough data | Fewer than 100 people saw it |
+| Seen but ignored | Everything else |
 
-Shows aggregated metrics across your app:
-- **DAU trend** — daily active users over the last 30 days
-- **Per-screen stats** — impressions and interaction rate grouped by screen name
-- **Declining features** — early warnings before they go DORMANT
-- **Feature reach** — what % of DAU interacted with each feature
+*Abandoned* also needs enough people who stopped: a tenth of the required people, and at least 1% of the active ones.
 
-### AI Insights
+Confidence is **high** when ten times the required people back the answer (for *abandoned*, the required number of people who stopped), otherwise **medium**. It is **low** when the element has no resource ID or test tag, when only debug builds have reported it, or when no device has reported it during the period.
 
-If AI Insights is enabled for your app, the Analytics page shows a natural-language health summary and action bullets. Enable it in **Settings → AI Insights**. Two modes:
-- **Nightly** — pre-computed during the cron run, instant load, no latency
-- **On-demand** — generated fresh on each page visit (always current, higher latency)
+### Features list and transitions
+
+**Features** lists every element with its reason. Click one to see people per day. **Ignore** leaves an element out entirely, which suits system UI. **Transitions** is the log of reason changes. Both export to CSV.
 
 ### Settings
 
 Configure per-app:
-- **DORMANT threshold** — days of sub-1% interaction rate before DORMANT (default: 14)
-- **DEAD threshold** — days of zero interactions before DEAD (default: 30)
+- **Days to look back** — 7 to 180 (default: 30)
+- **People needed** — fewer than this means *not enough data* (default: 100)
+- **Not reached below** and **Ignored below** — percentages (default: 1% each)
 - **Data retention** — how many days of raw events to keep (default: 7)
 - **AI Insights** — enable/disable and choose nightly vs. on-demand mode
 
@@ -224,17 +221,15 @@ Full request/response documentation with expandable examples: [SDK Docs →](htt
 - `GET /features/:featureId` · JWT
 - `GET /features/:featureId/timeline` · JWT
 - `PATCH /features/:featureId/ignore` · JWT
+- `PATCH /features/:featureId/decision` · JWT
+- `PATCH /features/:featureId/essential` · JWT
 - `GET /apps/:appId/export` · JWT
 
-### Dashboard
-- `GET /apps/:appId/dashboard` · JWT
-- `GET /apps/:appId/dead` · JWT
-- `GET /apps/:appId/declining` · JWT
+### Removal
+- `GET /apps/:appId/candidates` · JWT
 - `GET /apps/:appId/transitions` · JWT
-- `GET /apps/:appId/trend` · JWT
 
-### Analytics & Insights
-- `GET /apps/:appId/analytics` · JWT
+### Insights
 - `GET /apps/:appId/insights` · JWT
 
 ### SDK
@@ -242,7 +237,7 @@ Full request/response documentation with expandable examples: [SDK Docs →](htt
 - `POST /events/discover` · API Key
 
 ### Cron
-- `POST /cron/trigger` · JWT — manual trigger from the portal's "Run Cron Now" button
+- `POST /cron/trigger` · JWT — manual trigger from the portal's "Check now" button
 - `POST /cron/nightly` · Bearer `CRON_SECRET` — external trigger called by `.github/workflows/nightly-cron.yml` at 02:00 UTC
 
 Both cron endpoints call the same `runNightlyAggregation()`; triggering one has no effect on the other's schedule or logs.
@@ -279,14 +274,13 @@ flowchart TD
     subgraph DB ["PostgreSQL"]
         direction TB
         RAW["RawEvent\n7-day TTL"]
-        AGG["DailyAggregate\nWeeklyAggregate"]
+        AGG["DailyAggregate\nFeatureDevice · AppDevice"]
         STATE["Feature · StateTransition"]
     end
 
     subgraph PORTAL ["Web Portal · React 18 + Vite"]
-        DASH["Dashboard"]
+        DASH["Removal candidates\n+ decisions"]
         FEAT["Features"]
-        ANA["Analytics + AI Insights"]
     end
 
     WM -->|"POST /api/v1/events/batch\nHTTPS · API Key"| ROUTER
@@ -305,37 +299,16 @@ sequenceDiagram
     participant SDK as FeaturePulse SDK
     participant Server as Backend
     participant GHA as GitHub Actions
-    participant Portal as Dashboard
+    participant Portal as Portal
 
     App->>SDK: User taps a UI element
     SDK->>SDK: Fingerprint + buffer the event
     SDK->>Server: Batch upload every 30 min
     GHA->>Server: POST /cron/nightly (02:00 UTC, Bearer CRON_SECRET)
-    Server->>Server: Classify all features
-    Portal->>Server: Request feature health
-    Server-->>Portal: Here are your DEAD features
+    Server->>Server: Give every feature a reason
+    Portal->>Server: What can be removed?
+    Server-->>Portal: Candidates, reasons and numbers
 ```
-
----
-
-## Feature State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> THRIVING : Feature first discovered
-
-    THRIVING --> DECLINING : Interaction rate dropped >20% week-over-week
-    DECLINING --> DORMANT  : Rate below 1% for 14+ consecutive days
-    DORMANT   --> DEAD     : Zero interactions for 30+ consecutive days
-
-    DECLINING --> THRIVING : No longer matches DEAD, DORMANT, or DECLINING
-    DORMANT   --> THRIVING : No longer matches DEAD, DORMANT, or DECLINING
-    DEAD      --> THRIVING : No longer matches DEAD, DORMANT, or DECLINING
-```
-
-> THRIVING is a fallthrough state, not a rate threshold. `determineState()` checks DEAD, then DORMANT, then DECLINING in order; anything that matches none of them is THRIVING. There is no fixed "recovery rate" — a feature can return to THRIVING from DEAD the moment it gets any interaction, as long as the last DORMANT-window weeks aren't all below 1% and the week-over-week change isn't a >20% drop.
->
-> DORMANT and DEAD day-count thresholds are configurable per app in **Settings → Classification Thresholds**.
 
 ---
 
@@ -355,10 +328,10 @@ The server is Node.js with Express. Incoming requests pass through **Zod** schem
 
 The **aggregation pipeline** runs nightly at 02:00 UTC:
 1. Group `RawEvent` rows into `DailyAggregate` (impressions, interactions, uniqueViewers and uniqueUsers per feature per day). Days within the last week that still have raw events are recomputed, so events that arrive late are counted on the day they happened
-2. Roll up `DailyAggregate` rows into `WeeklyAggregate` (avg interaction rate per feature per week)
-3. Classify all features for an app using `WeeklyAggregate` — **3 DB calls for the entire app** regardless of feature count
-4. Write `StateTransition` rows for any features whose state changed
-5. Delete `RawEvent` rows older than 7 days (TTL enforcement)
+2. Update `FeatureDevice` and `AppDevice`: when each device last saw and used each feature, and last used the app
+3. Give every feature a reason from those two tables, and store the numbers with it
+4. Write `StateTransition` rows for any features whose reason changed
+5. Delete `RawEvent` rows older than 7 days, and device rows older than two look-back periods
 
 ### Web Portal
 
@@ -398,7 +371,7 @@ npm run dev                # http://localhost:5173
 
 ```bash
 cd server
-npm run seed -- your@email.com   # creates ShopMate Pro + FitTrack with 60 days of data
+npm run seed -- your@email.com   # creates six demo apps with 60 days of data
 ```
 
 #### Tests
@@ -413,28 +386,26 @@ cd server && npx jest --forceExit --runInBand
 
 ### Aggregation Pipeline
 
-Raw `RawEvent` rows are never used for classification directly — they are too numerous and too short-lived. Instead, a three-level aggregation pyramid is built nightly:
+`RawEvent` rows are too numerous and too short-lived to judge features by. Every night they are turned into:
 
 ```
 RawEvent (raw signal, 7-day TTL)
-    ↓  group by featureId + date
-DailyAggregate (impressions, interactions, uniqueViewers, uniqueUsers, interactionRate — per feature per day)
-    ↓  group by featureId + week
-WeeklyAggregate (avgInteractionRate, totalInteractions — per feature per 7-day window)
-    ↓  read once per app
-Classification (3 DB calls for the entire app, regardless of feature count)
+    ├─ DailyAggregate              people and events per feature per day, kept, for the charts
+    └─ FeatureDevice + AppDevice   last seen / last used per device, kept for two look-back periods
+            ↓  counted once per app
+       Reason and evidence, stored on Feature
 ```
 
-Classifying an app with 10,000 features costs the same as classifying one with 10. The classification job reads all `WeeklyAggregate` rows for an app in a single query, runs the state machine in memory, and writes back only the `StateTransition` rows for features that actually changed.
+Daily counts of people cannot be added up, because the same person appears on many days. That is why the reasons use one row per feature and device. This is also the largest table: at most the number of features times the number of recent devices.
 
 ### Index Strategy
 
 | Index | Table | Purpose |
 |-------|-------|---------|
-| `(appId, state)` | `Feature` | Dead / declining feature list — target <5 ms |
+| `(appId, state)` | `Feature` | Features by reason |
 | `(appId, date)` | `DailyAggregate` | Daily trend queries by app |
-| `(featureId, weekStart)` | `WeeklyAggregate` | Per-feature week lookup during classification |
-| `(appId, date)` | `AppDailyStats` | DAU trend queries |
+| `(featureId, deviceId)` | `FeatureDevice` | One row per device, counted per feature when checking |
+| `(appId, date)` | `AppDailyStats` | Latest daily active users, for AI insights |
 | `(featureId, changedAt)` | `StateTransition` | Transition history, newest first |
 | `(featureId, timestamp)` | `RawEvent` | Aggregation scan during nightly run |
 
@@ -444,7 +415,7 @@ Classifying an app with 10,000 features costs the same as classifying one with 1
 
 ### AI Insight Caching
 
-In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored in PostgreSQL. Portal loads are instant — no OpenRouter call at request time. In `on_demand` mode, the insight is generated fresh on each Analytics page visit (higher latency, always current). The `AppInsight` table is a 1-to-1 with `App` — one row, overwritten each nightly run.
+In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored in PostgreSQL. Portal loads are instant — no OpenRouter call at request time. In `on_demand` mode, the insight is generated fresh on each visit to the Removal page (higher latency, always current). The `AppInsight` table is a 1-to-1 with `App` — one row, overwritten each nightly run.
 
 ---
 
@@ -454,13 +425,13 @@ In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored i
 
 **`RawEvent`** is the raw signal — every tap captured by the SDK. It's short-lived (`eventRetentionDays`, default 7 days) because raw events are never used for classification directly; they exist only to feed the next aggregation run. Keeping them longer would grow the table unboundedly with no benefit.
 
-**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users saw it (uniqueViewers) and used it (uniqueUsers), and the resulting interaction rate. This is the first compression step. The classification job never touches `RawEvent` — it always reads from pre-computed aggregates.
+**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users saw it (uniqueViewers) and used it (uniqueUsers), and the resulting interaction rate. It is kept for the per-day chart.
 
-**`WeeklyAggregate`** rolls up the daily rows into 7-day windows with the key signal the state machine reads: `avgInteractionRate`. Computing this once per night rather than on every query makes feature list loads and classification runs both O(features) instead of O(events).
+**`FeatureDevice`** and **`AppDevice`** remember, per random device ID, when it last saw and used a feature and last used the app. The reasons are counted from them. Rows older than two look-back periods are deleted.
 
 **`AppDailyStats`** stores DAU separately from feature aggregates. Without it, computing "how many unique users were active today" would require scanning `RawEvent` grouped by `sessionId` — expensive and impossible after the TTL window closes. One row per app per day makes DAU queries instant and retains the metric indefinitely.
 
-**`StateTransition`** is an append-only audit log. When classification changes a feature's state, a `StateTransition` row is written rather than simply overwriting `Feature.state`. This preserves the full history — enabling the timeline view in the portal and making it possible to diagnose why a feature reached DEAD.
+**`StateTransition`** is an append-only audit log. When classification changes a feature's state, a `StateTransition` row is written rather than simply overwriting `Feature.state`. This preserves the full history — enabling the timeline view in the portal and making it possible to see when and why a feature got its reason.
 
 **`AppInsight`** is a 1-to-1 with `App`. In `nightly` mode the AI summary is computed during the cron run (cost amortized at off-peak time) and stored here; the portal reads a cached row rather than making a real-time LLM call. In `on_demand` mode this table is bypassed.
 
@@ -469,7 +440,7 @@ In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored i
 - **Separation of raw events and aggregates:** A single running counter per feature would lose the time-series data needed for trend detection. Separate `DailyAggregate` rows preserve the temporal dimension while keeping the table small relative to raw events.
 - **Feature ID is a content hash:** `Feature.id` is `SHA256(screenName + resourceId)` — the fingerprint. This means the same button is always the same feature regardless of when it was first seen or which session reported it. No deduplication step needed at ingestion time.
 - **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row is created (if the SDK sends a batch before the discover call completes). Using a string fingerprint instead of a foreign key avoids a race condition at ingestion.
-- **Thresholds stored on `App`:** DORMANT and DEAD thresholds are per-app rather than global, because a settings screen and a checkout button should not share the same threshold. A settings screen that's tapped once a month may be healthy; a checkout button with the same rate is alarming.
+- **Thresholds stored on `App`:** an app with 500 users and one with 5 million need different ones. For a single feature that is rarely used on purpose, mark it as essential instead.
 
 ---
 

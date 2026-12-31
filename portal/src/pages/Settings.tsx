@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, type AppSummary } from '../api/client'
 import { useApp } from '../context/AppContext'
 
-function NumberInput({ label, description, value, onChange, min = 1, max = 365 }: {
+function NumberInput({ label, description, value, onChange, min = 1, max = 365, unit = 'days' }: {
   label: string; description: string; value: number
-  onChange: (v: number) => void; min?: number; max?: number
+  onChange: (v: number) => void; min?: number; max?: number; unit?: string
 }) {
   return (
     <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
@@ -15,12 +15,12 @@ function NumberInput({ label, description, value, onChange, min = 1, max = 365 }
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <input
-          type="number" value={value} min={min} max={max}
-          onChange={(e) => onChange(Math.max(min, Math.min(max, parseInt(e.target.value, 10) || min)))}
+          type="number" value={value} min={min} max={max} step={unit === '%' ? 0.1 : 1} aria-label={label}
+          onChange={(e) => onChange(Math.max(min, Math.min(max, (unit === '%' ? parseFloat : parseInt)(e.target.value) || min)))}
           className="border border-slate-200 rounded-lg text-slate-900 text-center outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 transition-colors"
-          style={{ width: 64, padding: '6px 8px', fontSize: 14 }}
+          style={{ width: 84, padding: '6px 8px', fontSize: 14 }}
         />
-        <span className="text-slate-400" style={{ fontSize: 12 }}>days</span>
+        <span className="text-slate-400" style={{ fontSize: 12, width: 40 }}>{unit}</span>
       </div>
     </div>
   )
@@ -141,11 +141,14 @@ function RenameDeleteCard({ app, onRenamed, onDeleted }: {
   )
 }
 
+const thresholdsOf = (app: AppSummary | undefined) => ({
+  windowDays: app?.windowDays ?? 30, minUsers: app?.minUsers ?? 100, reachPct: app?.reachPct ?? 1, usePct: app?.usePct ?? 1,
+})
+
 export default function Settings() {
   const { activeApp, reloadApps } = useApp()
 
-  const [deadDays,    setDeadDays]    = useState(activeApp?.deadThresholdDays    ?? 30)
-  const [dormantDays, setDormantDays] = useState(activeApp?.dormantThresholdDays ?? 14)
+  const [thresholds,  setThresholds]  = useState(thresholdsOf(activeApp))
   const [retention,   setRetention]   = useState(activeApp?.eventRetentionDays   ?? 7)
 
   const [thresholdSaved,   setThresholdSaved]   = useState(false)
@@ -165,8 +168,7 @@ export default function Settings() {
 
   useEffect(() => {
     if (!activeApp) return
-    setDeadDays(activeApp.deadThresholdDays ?? 30)
-    setDormantDays(activeApp.dormantThresholdDays ?? 14)
+    setThresholds(thresholdsOf(activeApp))
     setRetention(activeApp.eventRetentionDays ?? 7)
     setAiEnabled(activeApp.aiInsightsEnabled ?? false)
     setAiMode((activeApp.aiInsightsMode ?? 'nightly') as 'nightly' | 'on_demand')
@@ -178,7 +180,7 @@ export default function Settings() {
   async function saveThresholds() {
     setThresholdSaving(true)
     try {
-      await api.updateAppSettings(activeApp!.id, { deadThresholdDays: deadDays, dormantThresholdDays: dormantDays })
+      await api.updateAppSettings(activeApp!.id, thresholds)
       await reloadApps()
       setThresholdSaved(true)
       setTimeout(() => setThresholdSaved(false), 2000)
@@ -236,7 +238,7 @@ export default function Settings() {
       <h1 className="text-slate-900 font-extrabold mb-1.5" style={{ fontSize: 24, letterSpacing: '-0.5px' }}>
         Settings
       </h1>
-      <p className="text-slate-500 mb-7" style={{ fontSize: 13 }}>SDK integration and classification config for {activeApp.name}.</p>
+      <p className="text-slate-500 mb-7" style={{ fontSize: 13 }}>SDK integration and removal rules for {activeApp.name}.</p>
 
       {/* SDK Integration */}
       <div className="bg-white rounded-card border border-slate-200 p-6 mb-5">
@@ -251,20 +253,34 @@ export default function Settings() {
 
       {/* Classification Thresholds */}
       <div className="bg-white rounded-card border border-slate-200 p-6 mb-5">
-        <h2 className="text-slate-900 font-bold mb-1" style={{ fontSize: 14 }}>Classification Thresholds</h2>
+        <h2 className="text-slate-900 font-bold mb-1" style={{ fontSize: 14 }}>When to suggest a removal</h2>
         <p className="text-slate-400 mb-5" style={{ fontSize: 12 }}>
-          Controls when features change state. Changes take effect on the next cron run.
+          Counted in people, not taps. Saving checks all features again right away.
         </p>
         <div className="flex flex-col gap-4">
           <NumberInput
-            label="Dead threshold"
-            description="Mark a feature as Dead after this many days of zero interactions"
-            value={deadDays} onChange={setDeadDays}
+            label="Days to look back"
+            description="A feature is watched for this long before it gets an answer"
+            value={thresholds.windowDays} min={7} max={180}
+            onChange={windowDays => setThresholds({ ...thresholds, windowDays })}
           />
           <NumberInput
-            label="Dormant threshold"
-            description="Mark a feature as Dormant after this many days below 1% interaction rate"
-            value={dormantDays} onChange={setDormantDays}
+            label="People needed"
+            description="With fewer people than this, the answer stays “not enough data”"
+            value={thresholds.minUsers} max={1_000_000} unit="people"
+            onChange={minUsers => setThresholds({ ...thresholds, minUsers })}
+          />
+          <NumberInput
+            label="Not reached below"
+            description="Share of active people who saw it"
+            value={thresholds.reachPct} min={0.01} max={100} unit="%"
+            onChange={reachPct => setThresholds({ ...thresholds, reachPct })}
+          />
+          <NumberInput
+            label="Ignored below"
+            description="Share of the people who saw it and also used it"
+            value={thresholds.usePct} min={0.01} max={100} unit="%"
+            onChange={usePct => setThresholds({ ...thresholds, usePct })}
           />
         </div>
         <div className="mt-5 flex items-center gap-3">
@@ -306,7 +322,7 @@ export default function Settings() {
       <div className="bg-white rounded-card border border-slate-200 p-6 mb-5">
         <h2 className="text-slate-900 font-bold mb-1" style={{ fontSize: 14 }}>AI Insights</h2>
         <p className="text-slate-400 mb-5" style={{ fontSize: 12 }}>
-          When enabled, Claude analyses your app's feature data and generates a health summary with actionable recommendations.
+          When enabled, an AI model reads the counts per feature and writes a short summary. The feature names and counts are sent to OpenRouter.
         </p>
         <div className="flex items-center justify-between mb-4">
           <p className="text-slate-800 font-semibold" style={{ fontSize: 13 }}>Enable AI Insights</p>
@@ -334,7 +350,7 @@ export default function Settings() {
                   className="accent-indigo-600"
                 />
                 <span className="text-slate-700" style={{ fontSize: 13 }}>
-                  {m === 'nightly' ? 'Nightly — pre-computed by cron, instant load' : 'On-demand — fresh each time you open Analytics'}
+                  {m === 'nightly' ? 'Nightly — pre-computed by cron, instant load' : 'On-demand — fresh each time you open the removal page'}
                 </span>
               </label>
             ))}

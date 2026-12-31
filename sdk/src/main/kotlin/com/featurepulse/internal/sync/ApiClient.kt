@@ -35,8 +35,8 @@ internal class ApiClient(private val config: PulseConfig, private val deviceId: 
         post("/api/v1/events/batch", payload)
     }
 
-    suspend fun registerFeatures(elements: List<DiscoveredElement>) = withContext(Dispatchers.IO) {
-        post("/api/v1/events/discover", DiscoverPayload(elements))
+    suspend fun registerFeatures(elements: List<DiscoveredElement>, debug: Boolean = false) = withContext(Dispatchers.IO) {
+        post("/api/v1/events/discover", DiscoverPayload(debug, elements))
     }
 
     private fun post(path: String, payload: Any) {

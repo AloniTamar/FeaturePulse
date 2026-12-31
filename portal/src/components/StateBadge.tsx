@@ -1,19 +1,15 @@
-import type { Feature } from '../api/client'
+import { REASONS, type Reason } from '../reasons'
 
-const CLASSES: Record<Feature['state'], string> = {
-  THRIVING: 'bg-green-100 text-green-600',
-  DECLINING: 'bg-yellow-100 text-yellow-600',
-  DORMANT:   'bg-orange-100 text-orange-600',
-  DEAD:      'bg-red-100 text-red-600',
-}
-
-export default function StateBadge({ state }: { state: Feature['state'] }) {
+/** Older history entries still hold states that no longer exist, such as DEAD. Those show as they are. */
+export default function StateBadge({ state }: { state: string }) {
+  const reason = REASONS[state as Reason]
   return (
     <span
-      className={`inline-flex items-center rounded-full font-bold ${CLASSES[state]}`}
-      style={{ fontSize: 10.5, padding: '2px 8px', letterSpacing: '0.04em' }}
+      className={`inline-flex items-center rounded-full font-bold whitespace-nowrap ${reason?.badge ?? 'bg-slate-50 text-slate-400'}`}
+      style={{ fontSize: 11, padding: '2px 9px' }}
+      title={reason?.meaning}
     >
-      {state}
+      {reason?.label ?? state}
     </span>
   )
 }

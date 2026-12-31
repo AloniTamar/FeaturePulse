@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { isLoggedIn } from './api/client'
 import Layout from './components/Layout'
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
+import Candidates from './pages/Candidates'
 import Features from './pages/Features'
 import FeatureDetail from './pages/FeatureDetail'
 import Transitions from './pages/Transitions'
@@ -11,7 +11,6 @@ import Account from './pages/Account'
 import Apps from './pages/Apps'
 import Landing from './pages/Landing'
 import LandingDocs from './pages/LandingDocs'
-import Analytics from './pages/Analytics'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 
 function AuthLayout() {
@@ -33,12 +32,13 @@ export default function App() {
           <Route path="/apps" element={<Apps />} />
           <Route path="/account" element={<Account />} />
           <Route path="/apps/:appId">
-            <Route path="dashboard"           element={<Dashboard />} />
+            <Route path="candidates"          element={<Candidates />} />
             <Route path="features"            element={<Features />} />
             <Route path="features/:featureId" element={<FeatureDetail />} />
             <Route path="transitions"         element={<Transitions />} />
-            <Route path="analytics"           element={<Analytics />} />
             <Route path="settings"            element={<Settings />} />
+            {/* Links from before the candidates page existed */}
+            <Route path="*"                   element={<Navigate to="../candidates" replace relative="path" />} />
           </Route>
         </Route>
 

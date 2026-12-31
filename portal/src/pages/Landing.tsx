@@ -63,7 +63,7 @@ export default function Landing() {
             Stop shipping features<br />nobody uses
           </h1>
           <p className="text-slate-500 mb-8 mx-auto" style={{ fontSize: 17, lineHeight: 1.65, maxWidth: 520 }}>
-            FeaturePulse automatically tracks which UI elements your users interact with — and classifies each one as <strong>THRIVING</strong>, <strong>DECLINING</strong>, <strong>DORMANT</strong>, or <strong>DEAD</strong>. No manual tagging required.
+            FeaturePulse counts how many people see each button in your Android app and how many use it, and tells you which ones you can remove and why.
           </p>
           <div className="flex items-center justify-center gap-3 flex-wrap">
             <a href="/docs" className="inline-flex items-center bg-indigo-600 text-white font-semibold rounded-lg px-6 py-3 hover:bg-indigo-700 transition-colors no-underline" style={{ fontSize: 14 }}>
@@ -86,7 +86,7 @@ export default function Landing() {
             {[
               { n: '01', title: 'Add the SDK', body: 'One Gradle dependency and two lines in AndroidManifest.xml. No Application subclass changes needed.' },
               { n: '02', title: 'Events flow in', body: 'Touch events are intercepted via Window.Callback proxy and batched every 30 minutes using WorkManager.' },
-              { n: '03', title: 'See what\'s dead', body: 'Nightly classification scores every feature — THRIVING, DECLINING, DORMANT, or DEAD — visible on your dashboard.' },
+              { n: '03', title: 'See what to remove', body: 'Each suggestion comes with its reason: not reached, seen but ignored, or abandoned, and the number of people behind it.' },
             ].map(({ n, title, body }) => (
               <div key={n} className="bg-white rounded-xl border border-slate-200 p-6">
                 <div className="text-indigo-600 font-extrabold mb-3" style={{ fontSize: 11, letterSpacing: '0.08em' }}>{n}</div>

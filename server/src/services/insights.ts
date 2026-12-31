@@ -1,6 +1,7 @@
 import OpenAI from 'openai'
 import { prisma } from '../db/client'
 import { logger } from '../lib/logger'
+import { CANDIDATE_REASONS } from './classification'
 
 export type InsightResult = {
   summary: string
@@ -9,23 +10,17 @@ export type InsightResult = {
 } | null
 
 export async function generateAndSaveInsights(appId: string): Promise<InsightResult> {
-  const [app, stateCounts, dauRow, topDead, topDeclining] = await Promise.all([
+  const [app, stateCounts, dauRow, candidates] = await Promise.all([
     prisma.app.findUnique({
       where: { id: appId },
       select: { name: true, openRouterApiKey: true },
     }),
-    prisma.feature.groupBy({ by: ['state'], where: { appId }, _count: true }),
+    prisma.feature.groupBy({ by: ['state'], where: { appId, isIgnored: false }, _count: true }),
     prisma.appDailyStats.findFirst({ where: { appId }, orderBy: { date: 'desc' } }),
     prisma.feature.findMany({
-      where: { appId, state: 'DEAD', isIgnored: false },
-      orderBy: { lastInteraction: 'asc' },
-      take: 3,
-      select: { resourceName: true, screenName: true, lastInteraction: true },
-    }),
-    prisma.feature.findMany({
-      where: { appId, state: 'DECLINING' },
-      take: 3,
-      select: { resourceName: true, screenName: true },
+      where: { appId, state: { in: CANDIDATE_REASONS }, isIgnored: false, decision: null },
+      take: 6,
+      select: { resourceName: true, screenName: true, state: true, evidence: true },
     }),
   ])
 
@@ -44,8 +39,7 @@ export async function generateAndSaveInsights(appId: string): Promise<InsightRes
     `App: ${app?.name ?? appId}`,
     `Feature counts: ${JSON.stringify(counts)}`,
     `Daily active users (latest): ${dauRow?.dailyActiveUsers ?? 'no data'}`,
-    `Dead features: ${topDead.map(f => `${f.resourceName ?? f.screenName} (last used: ${f.lastInteraction?.toISOString().slice(0, 10) ?? 'never'})`).join(', ') || 'none'}`,
-    `Declining features: ${topDeclining.map(f => f.resourceName ?? f.screenName).join(', ') || 'none'}`,
+    `Possible removals: ${candidates.map(f => `${f.resourceName ?? f.screenName} (${f.state}, ${JSON.stringify(f.evidence)})`).join('; ') || 'none'}`,
   ].join('\n')
 
   try {
@@ -57,7 +51,7 @@ export async function generateAndSaveInsights(appId: string): Promise<InsightRes
           role: 'system',
           content: `You are a mobile app analytics assistant. Given feature usage data, respond ONLY with valid JSON matching this shape exactly:
 {"summary":"2-3 sentence health overview","bullets":["actionable item 1","actionable item 2","actionable item 3"]}
-Use specific feature names from the data. No markdown, no extra text.`,
+State meanings: not_enough_data = no conclusion yet, in_use = people use it, not_reached = almost nobody gets to it, seen_ignored = people see it and do not use it, abandoned = people used it and stopped, essential = the team keeps it. Numbers count people, not taps. Use specific feature names from the data. No markdown, no extra text.`,
         },
         { role: 'user', content: dataContext },
       ],

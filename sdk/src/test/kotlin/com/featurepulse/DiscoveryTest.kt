@@ -60,7 +60,7 @@ class DiscoveryTest {
         app,
         PulseConfig.Builder()
             .setApiKey("fp_test")
-            .setAppId("app")
+            .setAppId("app").setCountDebugEvents(true)
             .setServerUrl(server.url("/").toString().trimEnd('/'))
             .build()
     )
@@ -68,7 +68,7 @@ class DiscoveryTest {
     private fun element(id: String) = DiscoveredElement(id, "Button", null, "Main", "Button[0]", false)
 
     private fun recorder(buffer: EventBuffer, queue: DiscoveryQueue, isActive: () -> Boolean = { true }) =
-        EventRecorder(buffer, SessionManager(), "dev", screens, rules, queue, isActive)
+        EventRecorder(buffer, SessionManager(), "dev", screens, rules, queue, true, isActive)
 
     @Test
     fun `flush registers features before sending events`() = runBlocking {

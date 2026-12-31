@@ -92,22 +92,6 @@ export async function ingestBatch(appId: string, payload: BatchPayload): Promise
   return { accepted, rejected: errors.length, errors, quotaExceeded: false }
 }
 
-export async function upsertFeature(
-  appId: string,
-  featureId: string,
-  elementType: string,
-  resourceName: string | null,
-  screenName: string,
-  hierarchyPath: string | null
-): Promise<void> {
-  const id = namespacedFeatureId(appId, featureId)
-  await prisma.feature.upsert({
-    where: { id },
-    update: {},
-    create: { id, appId, elementType, resourceName, screenName, hierarchyPath, state: 'THRIVING' },
-  })
-}
-
 export interface FeatureInput {
   featureId: string
   elementType: string
@@ -117,8 +101,10 @@ export interface FeatureInput {
   stableId?: boolean
 }
 
-export async function upsertFeatures(appId: string, features: FeatureInput[]): Promise<{ registered: number }> {
+export async function upsertFeatures(appId: string, features: FeatureInput[], debug = false): Promise<{ registered: number }> {
   const unique = [...new Map(features.map(f => [f.featureId, f])).values()]
+  const now = new Date()
+  const liveSince = debug ? null : now
   const result = await prisma.feature.createMany({
     data: unique.map(f => ({
       id: namespacedFeatureId(appId, f.featureId),
@@ -128,9 +114,12 @@ export async function upsertFeatures(appId: string, features: FeatureInput[]): P
       screenName: f.screenName,
       hierarchyPath: f.hierarchyPath,
       stableId: f.stableId,
-      state: 'THRIVING',
+      liveSince,
     })),
     skipDuplicates: true,
   })
+  const id = { in: unique.map(f => namespacedFeatureId(appId, f.featureId)) }
+  await prisma.feature.updateMany({ where: { id }, data: { lastRegistered: now } })
+  if (!debug) await prisma.feature.updateMany({ where: { id, liveSince: null }, data: { liveSince } })
   return { registered: result.count }
 }

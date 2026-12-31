@@ -10,6 +10,8 @@ export const eventsRouter = Router()
 eventsRouter.use(appRateLimit(), deviceRateLimit)
 
 const DiscoverSchema = z.object({
+  /** Sent by debug builds: the element exists, but nobody has to have it yet */
+  debug:    z.boolean().optional(),
   features: z.array(z.object({
     featureId:     z.string().min(1).max(64),
     elementType:   z.string(),
@@ -36,7 +38,7 @@ eventsRouter.post('/discover', apiKeyAuth, async (req: AuthRequest, res) => {
   const result = DiscoverSchema.safeParse(req.body)
   if (!result.success) return res.status(400).json({ error: result.error.flatten() })
   try {
-    const { registered } = await upsertFeatures(req.appId!, result.data.features)
+    const { registered } = await upsertFeatures(req.appId!, result.data.features, result.data.debug)
     res.json({ registered, errors: [] })
   } catch {
     res.status(503).json({ error: 'Service unavailable' })

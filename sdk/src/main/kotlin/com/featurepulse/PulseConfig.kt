@@ -12,7 +12,8 @@ data class PulseConfig internal constructor(
     val syncOnWifiOnly: Boolean,
     val excludedScreens: List<String>,
     val minImpressionDurationMs: Long,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val countDebugEvents: Boolean
 ) {
     class Builder {
         private var apiKey: String = ""
@@ -26,6 +27,7 @@ data class PulseConfig internal constructor(
         private var excludedScreens: List<String> = emptyList()
         private var minImpressionDurationMs: Long = 1000L
         private var enabled: Boolean = true
+        private var countDebugEvents: Boolean = false
 
         fun setApiKey(key: String) = apply { apiKey = key }
         fun setAppId(id: String) = apply { appId = id }
@@ -37,6 +39,12 @@ data class PulseConfig internal constructor(
         fun setMinImpressionDuration(durationMs: Long) = apply { minImpressionDurationMs = durationMs }
         fun setEnabled(enabled: Boolean) = apply { this.enabled = enabled }
 
+        /**
+         * Debug builds only report which elements exist, so that developers do not count as users.
+         * Turn this on to try the whole flow from a debug build.
+         */
+        fun setCountDebugEvents(count: Boolean) = apply { countDebugEvents = count }
+
         fun build(): PulseConfig {
             require(apiKey.isNotBlank()) { "PulseConfig: apiKey must not be blank" }
             require(appId.isNotBlank()) { "PulseConfig: appId must not be blank" }
@@ -46,7 +54,7 @@ data class PulseConfig internal constructor(
             require(minImpressionDurationMs >= 0) { "PulseConfig: minImpressionDurationMs must be non-negative" }
             return PulseConfig(
                 apiKey, appId, serverUrl, batchSize, syncIntervalMs,
-                syncOnWifiOnly, excludedScreens, minImpressionDurationMs, enabled
+                syncOnWifiOnly, excludedScreens, minImpressionDurationMs, enabled, countDebugEvents
             )
         }
     }

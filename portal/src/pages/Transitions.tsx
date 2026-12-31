@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import CronButton from '../components/CronButton'
 import FilterPills from '../components/FilterPills'
 import ResponsiveTable, { type ResponsiveTableColumn } from '../components/ResponsiveTable'
 import StateBadge from '../components/StateBadge'
 import { useTopbar } from '../components/TopbarContext'
 import { useCron } from '../hooks/useCron'
-import type { TransitionRecord, Pagination, Feature } from '../api/client'
+import type { TransitionRecord, Pagination } from '../api/client'
 
 function formatRelativeTime(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
@@ -54,20 +55,7 @@ export default function Transitions() {
   useEffect(() => {
     setActions(
       <div className="flex items-center gap-2">
-        <button
-          onClick={runCron}
-          disabled={cronState === 'loading'}
-          className={`border font-semibold rounded-lg transition-colors ${
-            cronState === 'ok'
-              ? 'border-green-300 bg-green-50 text-green-600'
-              : cronState === 'error'
-              ? 'border-red-300 bg-red-50 text-red-600'
-              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-          }`}
-          style={{ padding: '6px 13px', fontSize: 12.5 }}
-        >
-          {cronState === 'loading' ? 'Running…' : cronState === 'ok' ? '✓ Done' : cronState === 'error' ? 'Error' : 'Run Cron Now'}
-        </button>
+        <CronButton state={cronState} onClick={runCron} />
         <button
           onClick={exportCSV}
           className="bg-indigo-600 text-white hover:bg-indigo-700 font-semibold rounded-lg transition-colors"
@@ -145,11 +133,11 @@ export default function Transitions() {
                 render: (t) => (
                   <div className="flex items-center gap-1.5">
                     {t.oldState
-                      ? <StateBadge state={t.oldState as Feature['state']} />
+                      ? <StateBadge state={t.oldState} />
                       : <span className="text-slate-300 text-xs">new</span>
                     }
                     <span className="text-slate-300" style={{ fontSize: 13 }}>→</span>
-                    <StateBadge state={t.newState as Feature['state']} />
+                    <StateBadge state={t.newState} />
                   </div>
                 ),
               },
@@ -160,7 +148,7 @@ export default function Transitions() {
             ] satisfies ResponsiveTableColumn<TransitionRecord>[]}
             rows={transitions}
             rowKey={(t) => String(t.id)}
-            emptyMessage="No transitions yet — run the cron to classify features."
+            emptyMessage="No transitions yet — features are checked once a night."
           />
         )}
       </div>

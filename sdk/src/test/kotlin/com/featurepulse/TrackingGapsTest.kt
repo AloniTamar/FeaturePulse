@@ -3,6 +3,7 @@ package com.featurepulse
 import android.app.Activity
 import android.app.Application
 import android.app.Dialog
+import android.content.pm.ApplicationInfo
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
@@ -68,9 +69,9 @@ class TrackingGapsTest {
         server.shutdown()
     }
 
-    private fun initSdk(batchSize: Int = 500) = FeaturePulse.init(
+    private fun initSdk(batchSize: Int = 500, countDebugEvents: Boolean = true) = FeaturePulse.init(
         app,
-        PulseConfig.Builder().setApiKey("fp_test").setAppId("app").setBatchSize(batchSize)
+        PulseConfig.Builder().setApiKey("fp_test").setAppId("app").setBatchSize(batchSize).setCountDebugEvents(countDebugEvents)
             .setServerUrl(server.url("/").toString().trimEnd('/')).build()
     )
 
@@ -229,7 +230,7 @@ class TrackingGapsTest {
         rules.ignoreScreen("PaymentActivity")
 
         val buffer = EventBuffer()
-        EventRecorder(buffer, SessionManager(), "d", screens, rules, DiscoveryQueue(app, "app")) { true }.recordTap(button)
+        EventRecorder(buffer, SessionManager(), "d", screens, rules, DiscoveryQueue(app, "app"), true) { true }.recordTap(button)
 
         assertEquals(0, buffer.size())
         assertTrue(ViewTreeScanner(screens, rules).scan(root, "PaymentActivity").isEmpty())
@@ -319,5 +320,55 @@ class TrackingGapsTest {
         tap(true)
         tap(false)
         assertEquals(listOf("hosted", "parent"), log)
+    }
+
+    // --- debug builds ---
+
+    private fun useAButtonIn(debuggable: Boolean, countDebugEvents: Boolean = false): Pair<Int, String> {
+        app.applicationInfo.flags = if (debuggable) app.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
+            else app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+        initSdk(countDebugEvents = countDebugEvents)
+        val activity = resumedActivity()
+        val button = Button(activity).apply { id = android.R.id.copy; setOnClickListener { } }
+        (activity.findViewById<View>(android.R.id.content) as FrameLayout).addView(button)
+        shadowOf(Looper.getMainLooper()).idle()
+        val time = android.os.SystemClock.uptimeMillis()
+        val at = IntArray(2).also(button::getLocationOnScreen).let { it[0] + 1f to it[1] + 1f }
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach {
+            activity.window.callback.dispatchTouchEvent(MotionEvent.obtain(time, time, it, at.first, at.second, 0))
+        }
+        waitUntil { FeaturePulse.getDiscoveries().pending().isNotEmpty() }
+        val taps = taps().size
+        runBlocking { FeaturePulse.flushSuspending() }
+        val requests = generateSequence { server.takeRequest(100, TimeUnit.MILLISECONDS) }.toList()
+        return taps to requests.first { it.path!!.endsWith("/discover") }.body.readUtf8()
+    }
+
+    @Test
+    fun `a debug build registers what exists without counting use`() {
+        val (taps, discover) = useAButtonIn(debuggable = true)
+        assertEquals(0, taps)
+        assertTrue(discover, discover.contains("\"debug\":true"))
+    }
+
+    @Test
+    fun `a release build counts use`() {
+        val (taps, discover) = useAButtonIn(debuggable = false)
+        assertEquals(1, taps)
+        assertTrue(discover, discover.contains("\"debug\":false"))
+    }
+
+    @Test
+    fun `a debug build can be told to count use, to try the whole flow`() {
+        val (taps, discover) = useAButtonIn(debuggable = true, countDebugEvents = true)
+        assertEquals(1, taps)
+        assertTrue(discover, discover.contains("\"debug\":false"))
+    }
+
+    @Test
+    fun `a release build registers again what a debug build on the same device had registered`() {
+        useAButtonIn(debuggable = true)
+        FeaturePulse.reset()
+        assertTrue(useAButtonIn(debuggable = false).second.contains("copy"))
     }
 }

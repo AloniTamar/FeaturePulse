@@ -13,5 +13,7 @@ internal data class DiscoveredElement(
 )
 
 internal data class DiscoverPayload(
+    /** True when a debug build reports it: the element exists, but may not be released yet. */
+    @SerializedName("debug")    val debug: Boolean,
     @SerializedName("features") val features: List<DiscoveredElement>
 )
