@@ -6,4 +6,10 @@
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSecondary">#42A5F5</item>
     </style>
+
+    <!-- For screens that bring their own Toolbar -->
+    <style name="Theme.TaskFlow.Toolbar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
 </resources>

@@ -5,44 +5,26 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
-import com.featurepulse.PulseConfig
-import com.featurepulse.internal.discovery.ViewTreeScanner
-import com.featurepulse.internal.tracking.EventRecorder
+import com.featurepulse.internal.discovery.ScreenRegistry
 import com.featurepulse.internal.tracking.TouchInterceptor
-import com.featurepulse.internal.tracking.VisibilityTracker
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.util.WeakHashMap
 
 internal class ActivityTracker(
-    private val config: PulseConfig,
-    private val eventRecorder: EventRecorder,
-    private val visibilityTracker: VisibilityTracker,
-    private val scope: CoroutineScope,
-    private val onScreenChanged: (String) -> Unit = {}
+    private val screens: ScreenRegistry,
+    private val context: WatchContext
 ) : Application.ActivityLifecycleCallbacks {
 
-    private val registeredActivities = java.util.WeakHashMap<Activity, Boolean>()
+    private val fragmentTracked = WeakHashMap<Activity, Boolean>()
+    private var watched: RootWatcher? = null
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = trackFragments(activity)
 
     override fun onActivityResumed(activity: Activity) {
         val screenName = activity.javaClass.simpleName
-        if (config.excludedScreens.contains(screenName)) return
-        onScreenChanged(screenName)
+        screens.currentActivityScreen = screenName
+        trackFragments(activity)
 
         val root = activity.window.decorView
-
-        // Scan view tree off main thread
-        scope.launch(Dispatchers.Default) {
-            try {
-                val elements = ViewTreeScanner.scan(root, screenName)
-                withContext(Dispatchers.Main) {
-                    visibilityTracker.trackViews(elements.map { it.first })
-                }
-            } catch (_: Exception) {
-                // View tree read on background thread can rarely race with layout; skip this scan
-            }
-        }
 
         // Wrap Window.Callback only once
         val cb = activity.window.callback
@@ -50,25 +32,35 @@ internal class ActivityTracker(
             activity.window.callback = TouchInterceptor(
                 original = cb,
                 rootView = root,
-                onTap    = { view -> eventRecorder.recordTap(view) }
+                onTap    = { view -> context.eventRecorder.recordTap(view) }
             )
         }
 
-        // Register fragment callbacks once per activity instance
-        if (activity is FragmentActivity && !registeredActivities.containsKey(activity)) {
-            registeredActivities[activity] = true
-            activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
-                FragmentTracker(config, eventRecorder, visibilityTracker, scope),
-                true  // recursive = track nested fragments
-            )
-        }
+        watched?.stop()
+        watched = RootWatcher(root, screenName, context).also { it.start() }
     }
 
     override fun onActivityPaused(activity: Activity) {
-        visibilityTracker.onScreenChanged()
+        // The next activity may already have resumed (multi-window); only stop our own screen
+        if (watched?.root === activity.window.decorView) {
+            watched?.stop()
+            watched = null
+        }
     }
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+    private fun trackFragments(activity: Activity) {
+        if (activity !is FragmentActivity || fragmentTracked.containsKey(activity)) return
+        fragmentTracked[activity] = true
+        activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
+            FragmentTracker(
+                screens,
+                onEntered = { watched?.requestScan() },
+                onLeft    = { watched?.onFragmentLeft(it) }
+            ),
+            true  // recursive = track nested fragments
+        )
+    }
+
     override fun onActivityStarted(activity: Activity) {}
     override fun onActivityStopped(activity: Activity) {}
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}

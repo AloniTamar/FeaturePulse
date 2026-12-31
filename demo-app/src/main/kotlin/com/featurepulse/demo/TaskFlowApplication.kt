@@ -3,19 +3,18 @@ package com.featurepulse.demo
 import android.app.Application
 import com.featurepulse.FeaturePulse
 import com.featurepulse.PulseConfig
-import java.util.concurrent.TimeUnit
 
 class TaskFlowApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        FeaturePulse.setDebugMode(BuildConfig.DEBUG)
         FeaturePulse.init(
             this,
             PulseConfig.Builder()
                 .setApiKey(BuildConfig.FP_API_KEY.ifBlank { "REPLACE_ME" })
                 .setAppId(BuildConfig.FP_APP_ID.ifBlank { packageName })
-                .setServerUrl("https://featurepulse-production-d81d.up.railway.app")
-                .setBatchSize(50)
-                .setSyncInterval(1, TimeUnit.MINUTES)
+                .setServerUrl(BuildConfig.FP_SERVER_URL)
+                .setBatchSize(10)  // small, so results show up quickly in a demo
                 .build()
         )
     }

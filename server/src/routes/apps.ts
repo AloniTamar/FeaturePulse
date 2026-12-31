@@ -171,7 +171,7 @@ appsRouter.put('/:appId/config', jwtAuth, async (req: AuthRequest, res) => {
 })
 
 const SORT_MAP: Record<string, object> = {
-  lastInteraction_desc: { lastInteraction: 'desc' },
+  lastInteraction_desc: { lastInteraction: { sort: 'desc', nulls: 'last' } },
   lastInteraction_asc:  { lastInteraction: 'asc'  },
   name_asc:             { resourceName:    'asc'   },
 }

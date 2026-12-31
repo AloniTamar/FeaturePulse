@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.featurepulse.demo.databinding.ActivityTaskDetailBinding
+import com.featurepulse.demo.databinding.SheetReminderBinding
+import com.google.android.material.bottomsheet.BottomSheetDialog
 
 class TaskDetailActivity : AppCompatActivity() {
     private lateinit var binding: ActivityTaskDetailBinding
@@ -28,7 +30,7 @@ class TaskDetailActivity : AppCompatActivity() {
         }
 
         binding.btnSetReminder.setOnClickListener {
-            Toast.makeText(this, "Reminder set for tomorrow 9 AM", Toast.LENGTH_SHORT).show()
+            showReminderSheet()
         }
 
         binding.btnShareTask.setOnClickListener {
@@ -38,6 +40,19 @@ class TaskDetailActivity : AppCompatActivity() {
         binding.btnAttachFile.setOnClickListener {
             Toast.makeText(this, "Attach file…", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showReminderSheet() {
+        val sheet = BottomSheetDialog(this)
+        val options = SheetReminderBinding.inflate(layoutInflater)
+        listOf(options.btnRemindTomorrow, options.btnRemindNextWeek).forEach { button ->
+            button.setOnClickListener {
+                Toast.makeText(this, "Reminder set: ${button.text}", Toast.LENGTH_SHORT).show()
+                sheet.dismiss()
+            }
+        }
+        sheet.setContentView(options.root)
+        sheet.show()
     }
 
     override fun onSupportNavigateUp(): Boolean { finish(); return true }

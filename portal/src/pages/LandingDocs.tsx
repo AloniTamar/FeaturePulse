@@ -265,6 +265,7 @@ const ENDPOINTS: Endpoint[] = [
   "date": "2026-06-29T00:00:00.000Z",
   "impressions": 340,
   "interactions": 12,
+  "uniqueViewers": 210,
   "uniqueUsers": 9,
   "interactionRate": 0.035
 }]`,
@@ -296,7 +297,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'POST', path: '/events/batch', auth: 'API Key', desc: 'SDK — ingest a batch of interaction events',
     details: {
-      description: 'Called by WorkManager every 30 min. timestamp is unix milliseconds (integer), not ISO string.',
+      description: 'Called by WorkManager every 30 min, or sooner when enough events are waiting. Limited to 100 requests per 15 minutes per device (X-Device-Id header). timestamp is unix milliseconds (integer), not ISO string.',
       request: `{
   "appId": "clx...",
   "events": [{
@@ -584,7 +585,7 @@ export default function LandingDocs() {
                   <p className="text-slate-700 font-semibold mb-2" style={{ fontSize: 13 }}>2. Add the dependency</p>
                   <p className="text-slate-500 mb-2" style={{ fontSize: 12 }}>In <code className="bg-slate-100 px-1 rounded font-mono text-xs">app/build.gradle.kts</code></p>
                   <Pre>{`dependencies {
-    implementation("com.github.TamarAloni:FeaturePulse:sdk-v1.0.0")
+    implementation("com.github.AloniTamar:FeaturePulse:sdk-v1.0.0")
 }`}</Pre>
                 </div>
 

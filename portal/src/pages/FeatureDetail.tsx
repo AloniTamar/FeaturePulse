@@ -37,6 +37,7 @@ export default function FeatureDetail() {
     { label: 'First Seen',   value: new Date(feature.firstSeen).toLocaleDateString() },
     { label: 'Element Type', value: feature.elementType },
     { label: 'Screen',       value: feature.screenName },
+    { label: 'Identity',     value: feature.stableId ? 'Stable' : 'Unstable, no resource ID. May restart as a new feature when the layout changes' },
   ]
 
   return (

@@ -5,35 +5,58 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
+import com.featurepulse.internal.PulseLog
 import com.featurepulse.internal.buffer.BufferPersistence
 import com.featurepulse.internal.buffer.EventBuffer
+import com.featurepulse.internal.discovery.DiscoveryQueue
+import com.featurepulse.internal.discovery.IgnoreRules
+import com.featurepulse.internal.discovery.ScreenRegistry
+import com.featurepulse.internal.discovery.ViewTreeScanner
 import com.featurepulse.internal.lifecycle.ActivityTracker
+import com.featurepulse.internal.lifecycle.WatchContext
+import com.featurepulse.internal.lifecycle.WindowTracker
+import com.featurepulse.internal.model.RawEvent
 import com.featurepulse.internal.session.SessionManager
 import com.featurepulse.internal.sync.ApiClient
 import com.featurepulse.internal.sync.SyncWorker
 import com.featurepulse.internal.tracking.EventRecorder
-import com.featurepulse.internal.tracking.VisibilityTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 object FeaturePulse {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private lateinit var application: Application
     private lateinit var config: PulseConfig
     private lateinit var buffer: EventBuffer
     private lateinit var persistence: BufferPersistence
-    private lateinit var sessionManager: SessionManager
-    private lateinit var eventRecorder: EventRecorder
-    private lateinit var visibilityTracker: VisibilityTracker
     private lateinit var apiClient: ApiClient
+    private lateinit var discoveries: DiscoveryQueue
+    private var windowTracker: WindowTracker? = null
 
     @Volatile private var initialized = false
     @Volatile private var paused = false
-    @Volatile private var currentScreen = ""
+    /** The user's choice. Null until it is made or read from preferences. */
+    @Volatile private var optedOut: Boolean? = null
+    @Volatile private var rules = IgnoreRules()
+
+    private val flushMutex = Mutex()
+
+    // Must not exceed what the server accepts in one request
+    private const val DISCOVER_CHUNK = 200
+    private const val EVENT_CHUNK = 500
+
+    /** Kept while offline. Beyond this the oldest events are dropped. */
+    private const val MAX_BUFFERED = 2_000
+
+    private const val PREFS = "fp_internal"
+    private const val OPTED_OUT = "opted_out"
 
     @JvmStatic
     fun init(application: Application) =
@@ -46,56 +69,86 @@ object FeaturePulse {
     @Synchronized
     fun init(application: Application, config: PulseConfig) {
         if (initialized) return
+        this.application = application
         this.config = config
+        // disable() may have been called before init; otherwise use the choice from an earlier run
+        optedOut?.let { saveOptOut(it) } ?: run { optedOut = prefs().getBoolean(OPTED_OUT, false) }
         if (!config.enabled) {
             initialized = true
             return
         }
 
-        val deviceId = getOrCreateDeviceId(application)
+        val deviceId = getOrCreateDeviceId()
 
-        buffer       = EventBuffer(config.batchSize)
+        buffer       = EventBuffer(maxOf(MAX_BUFFERED, config.batchSize), config.batchSize) {
+            withWorkManager { SyncWorker.syncNow(application, config) }
+        }
         persistence  = BufferPersistence(application)
-        sessionManager = SessionManager()
-        apiClient    = ApiClient(config)
+        apiClient    = ApiClient(config, deviceId)
+        discoveries  = DiscoveryQueue(application, "${config.serverUrl} ${config.appId}")
 
         // Restore events buffered before last kill
-        persistence.load().forEach { buffer.add(it) }
+        buffer.restore(persistence.load())
 
-        eventRecorder = EventRecorder(buffer, sessionManager, deviceId) { currentScreen }
-
-        visibilityTracker = VisibilityTracker(
-            minDurationMs = config.minImpressionDurationMs
-        ) { view ->
-            if (!paused) eventRecorder.recordImpression(view)
-        }
-
-        val activityTracker = ActivityTracker(config, eventRecorder, visibilityTracker, scope) { screen ->
-            currentScreen = screen
-        }
-        application.registerActivityLifecycleCallbacks(activityTracker)
+        // Rules set through ignore()/ignoreScreen() before init are kept
+        config.excludedScreens.forEach { rules.ignoreScreen(it) }
+        val screens = ScreenRegistry()
+        val watchContext = WatchContext(
+            scanner         = ViewTreeScanner(screens, rules),
+            discoveries     = discoveries,
+            eventRecorder   = EventRecorder(buffer, SessionManager(), deviceId, screens, rules, discoveries, ::isTracking),
+            minImpressionMs = config.minImpressionDurationMs,
+            scope           = scope,
+            isActive        = ::isTracking
+        )
+        application.registerActivityLifecycleCallbacks(ActivityTracker(screens, watchContext))
+        windowTracker = WindowTracker(screens, rules, watchContext).also { it.start() }
 
         application.registerComponentCallbacks(object : ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) {
-                if (::buffer.isInitialized && ::persistence.isInitialized) {
-                    persistence.save(buffer.peek())
-                }
+                if (isTracking()) persistence.save(buffer.peek())
             }
             override fun onConfigurationChanged(newConfig: Configuration) {}
             override fun onLowMemory() {}
         })
 
-        try {
-            SyncWorker.schedule(application, config)
-        } catch (_: IllegalStateException) {
-            // WorkManager not initialized — expected in unit test environments
-        }
         initialized = true
+        if (optedOut != true) withWorkManager { SyncWorker.schedule(application, config) }
+        PulseLog.d { "Initialized with appId: ${config.appId}" }
     }
 
+    private fun isTracking() = !paused && optedOut != true
+
+    /** Stops tracking until [resume] is called or the app restarts. */
     @JvmStatic fun pause()   { paused = true }
     @JvmStatic fun resume()  { paused = false }
-    @JvmStatic fun disable() { if (!initialized) return; paused = true; buffer.clear(); persistence.clear() }
+
+    /**
+     * Opts the user out: deletes everything not sent yet and stops tracking, also after restarts,
+     * until [enable] is called. Can be called before [init].
+     */
+    @JvmStatic
+    @Synchronized
+    fun disable() {
+        optedOut = true
+        if (!initialized) return
+        saveOptOut(true)
+        if (!config.enabled) return
+        buffer.clear()
+        persistence.clear()
+        discoveries.clear()
+        withWorkManager { SyncWorker.cancelAll(application) }
+    }
+
+    /** Reverses [disable]. */
+    @JvmStatic
+    @Synchronized
+    fun enable() {
+        optedOut = false
+        if (!initialized) return
+        saveOptOut(false)
+        if (config.enabled) withWorkManager { SyncWorker.schedule(application, config) }
+    }
 
     @JvmStatic
     fun flush() {
@@ -108,44 +161,92 @@ object FeaturePulse {
      * Used by [com.featurepulse.internal.sync.SyncWorker] so WorkManager's retry/backoff
      * actually reflects the real network outcome instead of returning immediately.
      */
-    internal suspend fun flushSuspending(): Boolean {
-        if (!initialized) return true
-        val events = buffer.drainAll()
-        if (events.isEmpty()) return true
-        return try {
-            apiClient.sendBatch(events)
-            persistence.clear()
-            true
+    internal suspend fun flushSuspending(): Boolean = flushMutex.withLock {
+        if (!initialized || !config.enabled || optedOut == true) return true
+        // Features first: the server can only attach events to a feature it knows about
+        try {
+            discoveries.pending().chunked(DISCOVER_CHUNK).forEach { chunk ->
+                apiClient.registerFeatures(chunk)
+                if (optedOut == true) return true
+                discoveries.markSent(chunk)
+                PulseLog.d { "Registered ${chunk.size} features" }
+            }
         } catch (e: Exception) {
-            buffer.restore(events)
-            persistence.save(buffer.peek())
-            false
+            keepUnsent(emptyList())
+            return false
         }
+        val events = buffer.drainAll()
+        var sent = 0
+        try {
+            events.chunked(EVENT_CHUNK).forEach { chunk ->
+                if (optedOut == true) return true
+                apiClient.sendBatch(chunk)
+                sent += chunk.size
+                PulseLog.d { "Sent ${chunk.size} events" }
+            }
+        } catch (e: Exception) {
+            keepUnsent(events.drop(sent))
+            return false
+        }
+        keepUnsent(emptyList())
+        return true
     }
 
-    @JvmStatic fun setDebugMode(enabled: Boolean) { /* toggle PulseLog.debugEnabled */ }
-    @JvmStatic fun ignore(viewId: Int)            { /* add to ignored-ids set in EventRecorder */ }
-    @JvmStatic fun ignoreScreen(name: String)     { /* append to config.excludedScreens at runtime */ }
+    /** Synchronized with [disable], so a failed request cannot bring deleted events back. */
+    @Synchronized
+    private fun keepUnsent(events: List<RawEvent>) {
+        if (optedOut == true) return
+        buffer.restore(events)
+        if (buffer.size() == 0) persistence.clear() else persistence.save(buffer.peek())
+    }
+
+    /** Logs what the SDK scans, records and sends to Logcat under the tag "FeaturePulse". */
+    @JvmStatic
+    fun setDebugMode(enabled: Boolean) {
+        PulseLog.debugEnabled = enabled
+        // Manifest auto-init runs before the app can call this, so report the state here as well
+        if (initialized) PulseLog.d { "Initialized with appId: ${config.appId}" }
+    }
+
+    /** Stops tracking views with this resource id, on every screen. */
+    @JvmStatic fun ignore(viewId: Int) = rules.ignoreView(viewId)
+
+    /** Stops tracking an activity or fragment and everything inside it, by its simple class name. */
+    @JvmStatic fun ignoreScreen(name: String) = rules.ignoreScreen(name)
 
     // Test helpers — internal visibility, not part of the public SDK API
+    /** Forgets everything held in memory, like process death. Preferences stay. */
     @JvmStatic internal fun reset() {
         synchronized(this) {
             initialized = false
             paused      = false
-            currentScreen = ""
-            if (::buffer.isInitialized) buffer.clear()
+            optedOut    = null
+            rules       = IgnoreRules()
+            windowTracker?.stop()
+            windowTracker = null
         }
     }
     @JvmStatic internal fun isInitialized() = initialized
-    @JvmStatic internal fun isEnabled()     = initialized && !paused
+    @JvmStatic internal fun isEnabled()     = initialized && isTracking()
     @JvmStatic internal fun getBuffer()     = buffer
+    @JvmStatic internal fun getDiscoveries() = discoveries
 
-    private fun getOrCreateDeviceId(context: Context): String {
-        val prefs = context.getSharedPreferences("fp_internal", Context.MODE_PRIVATE)
-        return prefs.getString("device_id", null) ?: run {
-            val id = UUID.randomUUID().toString().replace("-", "").take(16)
-            prefs.edit().putString("device_id", id).apply()
-            id
+    private fun withWorkManager(block: () -> Unit) {
+        try {
+            block()
+        } catch (_: IllegalStateException) {
+            // WorkManager not initialized — expected in unit test environments
         }
     }
+
+    private fun prefs() = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun saveOptOut(value: Boolean) = prefs().edit().putBoolean(OPTED_OUT, value).apply()
+
+    private fun getOrCreateDeviceId(): String =
+        prefs().getString("device_id", null) ?: run {
+            val id = UUID.randomUUID().toString().replace("-", "").take(16)
+            prefs().edit().putString("device_id", id).apply()
+            id
+        }
 }

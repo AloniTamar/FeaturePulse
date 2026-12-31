@@ -11,7 +11,8 @@
         <activity
             android:name=".TaskListActivity"
             android:exported="true"
-            android:label="@string/title_task_list">
+            android:label="@string/title_task_list"
+            android:theme="@style/Theme.TaskFlow.Toolbar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -19,7 +20,8 @@
         </activity>
 
         <activity android:name=".TaskDetailActivity" android:label="@string/title_task_detail" />
-        <activity android:name=".ProjectActivity"    android:label="@string/title_projects" />
+        <activity android:name=".ProjectActivity"    android:label="@string/title_projects"
+            android:theme="@style/Theme.TaskFlow.Toolbar" />
         <activity android:name=".SettingsActivity"   android:label="@string/title_settings" />
     </application>
 </manifest>

@@ -38,6 +38,7 @@ internal class TouchInterceptor(
     }
 
     private fun findViewAt(root: View, x: Float, y: Float): View? {
+        if (root.visibility != View.VISIBLE) return null
         val loc = IntArray(2)
         root.getLocationOnScreen(loc)
         val inBounds = x >= loc[0] && x < loc[0] + root.width

@@ -13,4 +13,4 @@ jobs:
       - name: Tag created
         run: |
           echo "Tag ${{ github.ref_name }} pushed — JitPack will build automatically."
-          echo "SDK available at: https://jitpack.io/#TamarAloni/FeaturePulse/${{ github.ref_name }}"
+          echo "SDK available at: https://jitpack.io/#AloniTamar/FeaturePulse/${{ github.ref_name }}"

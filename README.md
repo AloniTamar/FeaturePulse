@@ -20,7 +20,7 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 - **Zero instrumentation** — wraps `Window.Callback` via the Proxy pattern; no changes to Activities, Fragments, or XML layouts
 - **Automatic fingerprinting** — identifies every UI element by `SHA256(screenName + resourceId)`, with a hierarchy-path fallback for dynamic views with no resource ID
 - **State machine classification** — features progress through `THRIVING → DECLINING → DORMANT → DEAD` based on real interaction data; runs nightly at 02:00 UTC
-- **Efficient event pipeline** — events buffer in a circular buffer (max 500), flushed every 30 min via WorkManager; persisted to SharedPreferences on `onTrimMemory()` so no events are lost to process death
+- **Efficient event pipeline** — events are sent every 30 min via WorkManager, or as soon as 500 are waiting; up to 2,000 are kept while offline, and saved to SharedPreferences when the app goes to the background
 - **AI-powered insights** — optional per-app health summaries and action bullets via Gemma (OpenRouter), available in nightly pre-computed or on-demand mode
 - **Configurable thresholds** — DORMANT and DEAD day-count thresholds are adjustable per app from the portal Settings page
 - **Multi-app support** — one account, multiple apps; each with its own API key, dashboard, and analytics
@@ -81,7 +81,7 @@ dependencyResolutionManagement {
 In `app/build.gradle.kts`:
 ```kotlin
 dependencies {
-    implementation("com.github.TamarAloni:FeaturePulse:sdk-v1.0.0")
+    implementation("com.github.AloniTamar:FeaturePulse:sdk-v1.0.0")
 }
 ```
 
@@ -108,11 +108,17 @@ FeaturePulse.setDebugMode(true)
 
 Expected Logcat output:
 ```
-[FeaturePulse] Initialized with appId: your_app_id_here
-[FeaturePulse] Scanning MainActivity — found 14 interactive elements
-[FeaturePulse] Recorded TAP on btn_checkout (MainActivity)
-[FeaturePulse] Buffer at 3/500 — next sync in 28 min
+Initialized with appId: your_app_id_here
+Scanning MainActivity, found 14 interactive elements
+Recorded TAP on btn_checkout (MainActivity), 3 buffered
+Registered 14 features
 ```
+
+To leave something out, call `FeaturePulse.ignore(R.id.some_view)` or `FeaturePulse.ignoreScreen("DebugActivity")`. Ignoring an activity also ignores the fragments inside it.
+
+When a user opts out, call `FeaturePulse.disable()`. It deletes unsent data and stays off after restarts, until you call `FeaturePulse.enable()`.
+
+**What is tracked:** views in activities, fragments, dialogs and bottom sheets, and items of popup menus. Custom `PopupWindow` content and Jetpack Compose are not tracked yet. Views without a resource ID are marked as unstable in the portal, because a layout change can make them look like a new feature.
 
 > **ProGuard / R8:** Add these rules to `proguard-rules.pro`:
 > ```proguard
@@ -231,7 +237,7 @@ flowchart TD
         CP["ContentProvider\n(auto-init before Application.onCreate)"]
         PROXY["Window.Callback Proxy\n(touch interception)"]
         FP["SHA256 Fingerprinting\n(screenName + resourceId)"]
-        BUF["Circular Buffer\nmax 500 events"]
+        BUF["Event Buffer\nsent at 500 events"]
         WM["WorkManager\n30-min periodic flush"]
         CP --> PROXY --> FP --> BUF --> WM
     end
@@ -320,14 +326,14 @@ The SDK initializes via a `ContentProvider` (`FeaturePulseInitProvider`) declare
 
 Touch interception uses the **Proxy pattern** on `Window.Callback`. When an Activity resumes, the SDK wraps its window callback; every `dispatchTouchEvent` is intercepted, the touched view is identified, and its fingerprint is computed as `SHA256(screenName + resourceName)` (falling back to `SHA256(screenName + viewClass + hierarchyPath)` for views without resource IDs).
 
-Events are stored in an in-memory **circular buffer** (max 500 entries). `WorkManager` schedules a periodic flush every 30 minutes. On `onTrimMemory()`, the buffer is serialized to SharedPreferences so no events are lost to process death.
+Events are held in memory and sent by `WorkManager` every 30 minutes, or as soon as `batchSize` events (500 by default) are waiting. Up to 2,000 events are kept while sending fails, and then the oldest are dropped. On `onTrimMemory()` they are saved to SharedPreferences. Events recorded after that are lost if the process is killed.
 
 ### Backend
 
 The server is Node.js with Express. Incoming requests pass through **Zod** schema validation before reaching the service layer. Data access is via **Prisma ORM** against PostgreSQL.
 
 The **aggregation pipeline** runs nightly at 02:00 UTC:
-1. Group `RawEvent` rows into `DailyAggregate` (impressions + interactions + uniqueUsers per feature per day)
+1. Group `RawEvent` rows into `DailyAggregate` (impressions, interactions, uniqueViewers and uniqueUsers per feature per day). Days within the last week that still have raw events are recomputed, so events that arrive late are counted on the day they happened
 2. Roll up `DailyAggregate` rows into `WeeklyAggregate` (avg interaction rate per feature per week)
 3. Classify all features for an app using `WeeklyAggregate` — **3 DB calls for the entire app** regardless of feature count
 4. Write `StateTransition` rows for any features whose state changed
@@ -359,6 +365,14 @@ npm install
 npm run dev                # http://localhost:5173
 ```
 
+#### Demo app against your local server
+
+```bash
+./gradlew :demo-app:installDebug -PFP_SERVER_URL=http://10.0.2.2:3000 -PFP_API_KEY=fp_... -PFP_APP_ID=...
+```
+
+`10.0.2.2` is your computer as seen from the emulator. For a phone connected by USB, run `adb reverse tcp:3000 tcp:3000` and use `http://localhost:3000`.
+
 #### Seed demo data
 
 ```bash
@@ -383,7 +397,7 @@ Raw `RawEvent` rows are never used for classification directly — they are too 
 ```
 RawEvent (raw signal, 7-day TTL)
     ↓  group by featureId + date
-DailyAggregate (impressions, interactions, uniqueUsers, interactionRate — per feature per day)
+DailyAggregate (impressions, interactions, uniqueViewers, uniqueUsers, interactionRate — per feature per day)
     ↓  group by featureId + week
 WeeklyAggregate (avgInteractionRate, totalInteractions — per feature per 7-day window)
     ↓  read once per app
@@ -419,7 +433,7 @@ In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored i
 
 **`RawEvent`** is the raw signal — every tap captured by the SDK. It's short-lived (`eventRetentionDays`, default 7 days) because raw events are never used for classification directly; they exist only to feed the next aggregation run. Keeping them longer would grow the table unboundedly with no benefit.
 
-**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users interacted (uniqueUsers), and the resulting interaction rate. This is the first compression step. The classification job never touches `RawEvent` — it always reads from pre-computed aggregates.
+**`DailyAggregate`** collapses raw events into one row per feature per day: how many times the feature was visible (impressions), how many times it was tapped (interactions), how many unique users saw it (uniqueViewers) and used it (uniqueUsers), and the resulting interaction rate. This is the first compression step. The classification job never touches `RawEvent` — it always reads from pre-computed aggregates.
 
 **`WeeklyAggregate`** rolls up the daily rows into 7-day windows with the key signal the state machine reads: `avgInteractionRate`. Computing this once per night rather than on every query makes feature list loads and classification runs both O(features) instead of O(events).
 
