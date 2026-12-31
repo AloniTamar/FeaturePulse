@@ -1,0 +1,61 @@
+# The whole of FeaturePulse on one computer: docker compose up
+# Portal, API and MCP share one address: http://localhost:8080
+name: featurepulse
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: featurepulse
+      POSTGRES_PASSWORD: featurepulse # only reachable from the other two containers
+      POSTGRES_DB: featurepulse
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U featurepulse"]
+      interval: 2s
+      retries: 30
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://featurepulse:featurepulse@db:5432/featurepulse
+      NODE_ENV: production
+      CORS_ORIGIN: http://localhost:${FEATUREPULSE_PORT:-8080}
+      RUN_NIGHTLY_CHECK: "true"
+      JWT_SECRET: ${JWT_SECRET:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - secrets:/secrets
+    # Without a JWT_SECRET, a random one is created on the first start and kept
+    command:
+      - sh
+      - -c
+      - |
+        if [ -z "$$JWT_SECRET" ]; then
+          [ -s /secrets/jwt ] || (umask 077 && node -p "crypto.randomBytes(32).toString('hex')" > /secrets/jwt)
+          export JWT_SECRET="$$(cat /secrets/jwt)"
+        fi
+        npx prisma migrate deploy && exec node dist/index.js
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      retries: 40
+
+  portal:
+    build: ./portal
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "${FEATUREPULSE_PORT:-8080}:80"
+
+volumes:
+  db:
+  secrets:

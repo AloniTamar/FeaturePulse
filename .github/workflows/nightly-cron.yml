@@ -7,6 +7,7 @@ on:
 
 jobs:
   run-cron:
+    if: github.repository == 'AloniTamar/FeaturePulse'  # forks have their own server, or none
     runs-on: ubuntu-latest
     steps:
       - name: Trigger nightly aggregation

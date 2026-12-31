@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, BASE } from '../api/client'
 import FeatureTable from '../components/FeatureTable'
 import CronButton from '../components/CronButton'
 import FilterPills from '../components/FilterPills'
@@ -53,8 +53,6 @@ export default function Features() {
     setStateFilter(v)
     setSearchParams(v ? { state: v } : {}, { replace: true })
   }
-
-  const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
   useEffect(() => {
     setActions(

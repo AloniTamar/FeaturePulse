@@ -1,6 +1,5 @@
 import { useCallback, useRef, useEffect, useState } from 'react'
-
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+import { BASE } from '../api/client'
 
 export type CronState = 'idle' | 'loading' | 'ok' | 'error'
 

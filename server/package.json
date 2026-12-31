@@ -10,7 +10,7 @@
     "migrate": "prisma migrate deploy",
     "generate": "prisma generate",
     "studio": "prisma studio",
-    "seed": "ts-node prisma/seed.ts"
+    "seed": "ts-node src/seed.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
