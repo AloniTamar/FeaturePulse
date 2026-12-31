@@ -9,16 +9,23 @@ import android.os.Bundle
 import com.featurepulse.FeaturePulse
 import com.featurepulse.PulseConfig
 
-/** Reads the `com.featurepulse.sdk.*` entries of the app's manifest. Null when there is no API key. */
+/** Reads the `com.featurepulse.sdk.*` entries of the app's manifest. Null when the API key or the server address is missing. */
 internal fun manifestConfig(metaData: Bundle?, packageName: String): PulseConfig? {
     fun text(name: String) = metaData?.getString("com.featurepulse.sdk.$name")?.takeIf { it.isNotBlank() }
 
-    val builder = PulseConfig.Builder()
-        .setApiKey(text("API_KEY") ?: return null)
+    val apiKey = text("API_KEY") ?: return null
+    val serverUrl = text("SERVER_URL")
+    if (serverUrl == null) {
+        // Not an exception: a missing setting must not crash the app
+        PulseLog.e("Not started: add com.featurepulse.sdk.SERVER_URL, the address of your server, to AndroidManifest.xml")
+        return null
+    }
+    return PulseConfig.Builder()
+        .setApiKey(apiKey)
         .setAppId(text("APP_ID") ?: packageName)
         .setCountDebugEvents(metaData?.getBoolean("com.featurepulse.sdk.COUNT_DEBUG_EVENTS") ?: false)
-    text("SERVER_URL")?.let(builder::setServerUrl)
-    return builder.build()
+        .setServerUrl(serverUrl)
+        .build()
 }
 
 class FeaturePulseInitProvider : ContentProvider() {

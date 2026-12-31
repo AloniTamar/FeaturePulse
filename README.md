@@ -123,7 +123,7 @@ Inside the `<application>` tag — no Application subclass or `init()` call need
 </application>
 ```
 
-`SERVER_URL` is the address of your server, as phones see it. Android blocks plain `http://` addresses, so for a server on your own computer allow it in debug builds, as the demo app does in [`demo-app/src/debug`](demo-app/src/debug).
+`SERVER_URL` is required: it is the address of your server, as phones see it. Without it the SDK does not start and logs an error. Android blocks plain `http://` addresses, so for a server on your own computer allow it in debug builds, as the demo app does in [`demo-app/src/debug`](demo-app/src/debug).
 
 ### 3. Verify
 
@@ -297,7 +297,7 @@ Full request and response examples are in the portal under **Docs → API Refere
 - `POST /cron/trigger` · JWT — manual trigger from the portal's "Check now" button
 - `POST /cron/nightly` · Bearer `CRON_SECRET` — for an outside scheduler
 
-The check has to run once a night. With `RUN_NIGHTLY_CHECK=true`, as in Docker Compose, the server does it itself at 02:00 UTC. Otherwise something outside has to call `/cron/nightly`, like [`nightly-cron.yml`](.github/workflows/nightly-cron.yml).
+The check has to run once a night. With `RUN_NIGHTLY_CHECK=true`, as in Docker Compose, the server does it itself at 02:00 UTC. Otherwise something outside has to call `/cron/nightly`, such as your hosting's scheduler.
 
 ---
 
@@ -315,9 +315,9 @@ flowchart TD
         CP --> PROXY --> FP --> BUF --> WM
     end
 
-    subgraph GITHUB ["GitHub Actions (external)"]
+    subgraph NIGHTLY ["Nightly check"]
         direction TB
-        SCHED["nightly-cron.yml\ncron: 0 2 * * * (02:00 UTC)"]
+        SCHED["The server itself (RUN_NIGHTLY_CHECK=true)\nor an outside scheduler, 02:00 UTC"]
     end
 
     subgraph BACKEND ["Backend · Node.js / Express"]
@@ -341,7 +341,7 @@ flowchart TD
     end
 
     WM -->|"POST /api/v1/events/batch\nHTTPS · API Key"| ROUTER
-    SCHED -->|"POST /api/v1/cron/nightly\nBearer CRON_SECRET"| ROUTER
+    SCHED --> SVC
     PORTAL -->|"REST · JWT\nHTTPS"| ROUTER
     PRISMA --> DB
 ```
@@ -355,14 +355,12 @@ sequenceDiagram
     participant App as 📱 Your App
     participant SDK as FeaturePulse SDK
     participant Server as Backend
-    participant GHA as GitHub Actions
     participant Portal as Portal
 
     App->>SDK: User taps a UI element
     SDK->>SDK: Fingerprint + buffer the event
     SDK->>Server: Batch upload every 30 min
-    GHA->>Server: POST /cron/nightly (02:00 UTC, Bearer CRON_SECRET)
-    Server->>Server: Give every feature a reason
+    Server->>Server: Nightly check (02:00 UTC): give every feature a reason
     Portal->>Server: What can be removed?
     Server-->>Portal: Candidates, reasons and numbers
 ```
