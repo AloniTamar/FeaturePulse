@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 internal class DiscoveryQueue(
     context: Context,
     private val server: String,
+    private val onNew: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis
 ) {
 
@@ -34,12 +35,14 @@ internal class DiscoveryQueue(
         load().forEach { if (it.featureId !in sent) pending[it.featureId] = it }
     }
 
-    @Synchronized
     fun add(elements: List<DiscoveredElement>) {
-        val new = elements.filter { it.featureId !in sent && it.featureId !in pending }
-        if (new.isEmpty()) return
-        new.forEach { pending[it.featureId] = it }
-        savePending()
+        synchronized(this) {
+            val new = elements.filter { it.featureId !in sent && it.featureId !in pending }
+            if (new.isEmpty()) return
+            new.forEach { pending[it.featureId] = it }
+            savePending()
+        }
+        onNew()
     }
 
     @Synchronized

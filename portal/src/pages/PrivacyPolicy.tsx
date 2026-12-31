@@ -64,6 +64,10 @@ export default function PrivacyPolicy() {
         <h1 className="text-slate-900 font-extrabold mb-1" style={{ fontSize: 28, letterSpacing: '-0.5px' }}>Privacy Policy</h1>
         <p className="text-slate-400 mb-10" style={{ fontSize: 13 }}>Last updated: 2026-12-31</p>
 
+        <p className="text-slate-600 mb-10" style={{ fontSize: 14, lineHeight: 1.7 }}>
+          This policy covers servers run by the FeaturePulse project. FeaturePulse can also be self-hosted: the data then goes only to that server, and whoever runs it is responsible for it.
+        </p>
+
         <section className="mb-10">
           <h2 className="text-slate-900 font-bold mb-3" style={{ fontSize: 17 }}>What data we collect</h2>
           <p className="text-slate-600 mb-4" style={{ fontSize: 14, lineHeight: 1.7 }}>
@@ -80,7 +84,7 @@ export default function PrivacyPolicy() {
               </thead>
               <tbody>
                 {[
-                  { d: 'UI interaction events', v: 'Element type, screen name, event type (tap/impression), timestamp' },
+                  { d: 'UI interaction events', v: 'Element type, the name developers gave the element, its position in the layout, screen name, event type (tap/impression), timestamp. Never the text on screen' },
                   { d: 'Session ID', v: 'Random UUID generated per app session — not linked to any user account' },
                   { d: 'Device ID', v: 'Random UUID generated on first SDK init — not a hardware identifier' },
                 ].map(({ d, v }) => (
@@ -156,7 +160,8 @@ export default function PrivacyPolicy() {
           <h2 className="text-slate-900 font-bold mb-3" style={{ fontSize: 17 }}>Your rights</h2>
           <div className="flex flex-col gap-4">
             {[
-              { title: 'Right to erasure', body: 'Delete your account via the portal (Settings → Delete Account). This permanently deletes all apps, features, events, and aggregates.' },
+              { title: 'End users of an app', body: 'The app can offer an opt-out that calls FeaturePulse.disable(). It stops collection on that device and deletes data not sent yet. Data already sent is not linked to a person, so it cannot be looked up on request; it is deleted on the schedule above.' },
+              { title: 'Right to erasure (portal accounts)', body: 'Delete your account via the portal (Settings → Delete Account). This permanently deletes all apps, features, events, and aggregates.' },
               { title: 'Data portability', body: 'Export your feature data as CSV from the portal Features page.' },
             ].map(({ title, body }) => (
               <div key={title} className="bg-slate-50 rounded-xl p-4">

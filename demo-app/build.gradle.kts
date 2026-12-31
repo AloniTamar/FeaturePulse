@@ -14,8 +14,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "FP_API_KEY", "\"${project.findProperty("FP_API_KEY") ?: ""}\"")
-        // A local server, seen from the emulator: ./gradlew :demo-app:installDebug -PFP_SERVER_URL=http://10.0.2.2:3000
-        buildConfigField("String", "FP_SERVER_URL", "\"${project.findProperty("FP_SERVER_URL") ?: "https://featurepulse-production-d81d.up.railway.app"}\"")
+        // The default is the docker compose server on this computer, seen from the emulator. Another one: -PFP_SERVER_URL=...
+        buildConfigField("String", "FP_SERVER_URL", "\"${project.findProperty("FP_SERVER_URL") ?: "http://10.0.2.2:8080"}\"")
         buildConfigField("String", "FP_APP_ID",  "\"${project.findProperty("FP_APP_ID")  ?: ""}\"")
     }
     // Minified like a real app, to check that features keep their ids: ./gradlew :demo-app:installRelease

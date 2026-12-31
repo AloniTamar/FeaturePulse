@@ -88,9 +88,14 @@ object FeaturePulse {
         }
         persistence  = BufferPersistence(application)
         apiClient    = ApiClient(config, deviceId)
-        registerOnly = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && !config.countDebugEvents
+        val debuggable = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        registerOnly = debuggable && !config.countDebugEvents
         // Kept apart, so that a release build reports again what a debug build already did
-        discoveries  = DiscoveryQueue(application, "${config.serverUrl} ${config.appId}${if (registerOnly) " debug" else ""}")
+        discoveries  = DiscoveryQueue(
+            application, "${config.serverUrl} ${config.appId}${if (registerOnly) " debug" else ""}",
+            // A developer is waiting to see them in the portal. The delay lets one request cover a whole screen
+            onNew = { if (debuggable) withWorkManager { SyncWorker.syncNow(application, config, delaySeconds = 3) } }
+        )
 
         // Restore events buffered before last kill
         buffer.restore(persistence.load())

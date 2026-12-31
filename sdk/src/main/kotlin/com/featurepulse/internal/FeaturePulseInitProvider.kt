@@ -5,8 +5,21 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.Bundle
 import com.featurepulse.FeaturePulse
 import com.featurepulse.PulseConfig
+
+/** Reads the `com.featurepulse.sdk.*` entries of the app's manifest. Null when there is no API key. */
+internal fun manifestConfig(metaData: Bundle?, packageName: String): PulseConfig? {
+    fun text(name: String) = metaData?.getString("com.featurepulse.sdk.$name")?.takeIf { it.isNotBlank() }
+
+    val builder = PulseConfig.Builder()
+        .setApiKey(text("API_KEY") ?: return null)
+        .setAppId(text("APP_ID") ?: packageName)
+        .setCountDebugEvents(metaData?.getBoolean("com.featurepulse.sdk.COUNT_DEBUG_EVENTS") ?: false)
+    text("SERVER_URL")?.let(builder::setServerUrl)
+    return builder.build()
+}
 
 class FeaturePulseInitProvider : ContentProvider() {
 
@@ -20,19 +33,8 @@ class FeaturePulseInitProvider : ContentProvider() {
             return false
         }
 
-        val apiKey = appInfo.metaData?.getString("com.featurepulse.sdk.API_KEY")
-        if (apiKey.isNullOrBlank()) return false
-
-        val appId = appInfo.metaData?.getString("com.featurepulse.sdk.APP_ID") ?: ctx.packageName
-
-        FeaturePulse.init(
-            application,
-            PulseConfig.Builder()
-                .setApiKey(apiKey)
-                .setAppId(appId)
-                .setCountDebugEvents(appInfo.metaData?.getBoolean("com.featurepulse.sdk.COUNT_DEBUG_EVENTS") ?: false)
-                .build()
-        )
+        val config = manifestConfig(appInfo.metaData, ctx.packageName) ?: return false
+        FeaturePulse.init(application, config)
         return true
     }
 

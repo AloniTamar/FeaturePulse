@@ -44,25 +44,57 @@ FeaturePulse is an Android SDK that intercepts touch events at the window level,
 
 ---
 
-## Get Started
+## Quick Start
 
-These steps connect your Android app to the **hosted FeaturePulse server** — no backend setup required.
+You need [Docker](https://docs.docker.com/get-docker/), and for the demo app [Android Studio](https://developer.android.com/studio) with an emulator.
 
-### 1. Create an account and app
+### 1. Start FeaturePulse
 
-1. Go to the portal and register
-2. Click **Apps → New App**, enter your app name and package name (e.g. `com.example.myapp`)
-3. Copy your **API Key** (shown once, starts with `fp_`) and **App ID** — you'll need both below
+```bash
+git clone https://github.com/AloniTamar/FeaturePulse.git
+cd FeaturePulse
+docker compose up
+```
 
-### 2. Add the SDK dependency
+Open **http://localhost:8080** and register. The account exists only on your computer.
 
-In `settings.gradle.kts`:
+To look around with invented data first, run `docker compose exec server node dist/seed.js you@example.com` with the email you registered. It adds six demo apps to your account.
+
+### 2. Run the demo app
+
+In the portal, open **Apps → New App** and create one with the package name `com.featurepulse.demo`. Then start an emulator and install the demo app with the API key and App ID you got (JDK 17, included in Android Studio):
+
+```bash
+./gradlew :demo-app:installDebug -PFP_API_KEY=fp_... -PFP_APP_ID=...
+```
+
+Open **TaskFlow** on the emulator. Its buttons appear under **Features** within seconds. Reasons need more: by default 30 days and 100 people, both adjustable in **Settings**.
+
+On a phone connected by USB, run `adb reverse tcp:8080 tcp:8080` and add `-PFP_SERVER_URL=http://localhost:8080`.
+
+### 3. Connect your own app
+
+Continue with [Add the SDK to your app](#add-the-sdk-to-your-app).
+
+---
+
+## Add the SDK to your app
+
+### 1. Add the dependency
+
+> **The published `sdk-v1.0.0` is outdated.** It never tells the server which elements your app has, so the portal stays empty. Until the next release, build the SDK from this repository.
+
+```bash
+./gradlew :sdk:publishToMavenLocal :sdk-compose:publishToMavenLocal
+```
+
+In your `settings.gradle.kts`:
 ```kotlin
 dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+        mavenLocal()
     }
 }
 ```
@@ -70,11 +102,11 @@ dependencyResolutionManagement {
 In `app/build.gradle.kts`:
 ```kotlin
 dependencies {
-    implementation("com.github.AloniTamar:FeaturePulse:sdk-v1.0.0")
+    implementation("com.github.AloniTamar:featurepulse-sdk:1.0.0")
 }
 ```
 
-### 3. Add credentials to AndroidManifest.xml
+### 2. Add your keys to AndroidManifest.xml
 
 Inside the `<application>` tag — no Application subclass or `init()` call needed:
 ```xml
@@ -85,10 +117,15 @@ Inside the `<application>` tag — no Application subclass or `init()` call need
     <meta-data
         android:name="com.featurepulse.sdk.APP_ID"
         android:value="your_app_id_here" />
+    <meta-data
+        android:name="com.featurepulse.sdk.SERVER_URL"
+        android:value="https://featurepulse.example.com" />
 </application>
 ```
 
-### 4. Verify
+`SERVER_URL` is the address of your server, as phones see it. Android blocks plain `http://` addresses, so for a server on your own computer allow it in debug builds, as the demo app does in [`demo-app/src/debug`](demo-app/src/debug).
+
+### 3. Verify
 
 Enable debug logging in a debug build:
 ```kotlin
@@ -113,9 +150,9 @@ When a user opts out, call `FeaturePulse.disable()`. It deletes unsent data and 
 
 ### Jetpack Compose
 
-Add the Compose module next to the SDK. Apps without Compose don't need it. It is newer than `sdk-v1.0.0`, so until the next SDK release it is only available by building this repository.
+Add the Compose module next to the SDK. Apps without Compose don't need it.
 ```kotlin
-implementation("com.github.AloniTamar.FeaturePulse:featurepulse-sdk-compose:<version>")
+implementation("com.github.AloniTamar:featurepulse-sdk-compose:1.0.0")
 ```
 
 There is nothing to call: clickable composables are found on their own. Two modifiers make the results better:
@@ -132,15 +169,7 @@ Column(Modifier.featurePulseScreen("Checkout")) {          // names the screen
 - **Tags in lists.** Inside lazy lists, numbers in a tag are replaced with `*`, so `day_1` and `day_2` count as one feature. Don't put personal data in tags: tags are sent to the server, on-screen text is not.
 - `Modifier.featurePulseIgnore()` leaves out an element and everything inside it.
 
-> **ProGuard / R8:** Add these rules to `proguard-rules.pro`:
-> ```proguard
-> -keep class com.featurepulse.FeaturePulse { *; }
-> -keep class com.featurepulse.PulseConfig { *; }
-> -keep class com.featurepulse.PulseConfig$Builder { *; }
-> -keep class com.featurepulse.internal.model.** { *; }
-> ```
-
-> **Server URL:** By default the SDK talks to the shared hosted backend at `https://featurepulse-production-d81d.up.railway.app`. To point at your own deployment, initialize explicitly with `FeaturePulse.init(this, PulseConfig.Builder().setServerUrl(...).build())` instead of the manifest-only auto-init path.
+R8 needs no extra rules. The SDK brings its own.
 
 ---
 
@@ -148,7 +177,7 @@ Column(Modifier.featurePulseScreen("Checkout")) {          // names the screen
 
 ### Create and manage apps
 
-Go to **Apps** to see all your apps. Click **New App** to add one. Each app gets its own API key and dashboard. The API key is shown once at creation — copy it before leaving the page. You can rotate it later from **Settings** if needed.
+Go to **Apps** to see all your apps. Click **New App** to add one. Each app gets its own API key and dashboard. You can find the key and replace it in **Settings**.
 
 ### See what can be removed
 
@@ -220,9 +249,9 @@ Configure per-app:
 
 ## API Reference
 
-**Base URL:** `https://featurepulse-production-d81d.up.railway.app/api/v1`
+**Base URL:** `http://localhost:8080/api/v1` with Docker Compose
 
-Full request/response documentation with expandable examples: [SDK Docs →](https://featurepulse-production-d81d.up.railway.app/docs#api-reference)
+Full request and response examples are in the portal under **Docs → API Reference**.
 
 ### Auth
 - `POST /auth/register`
@@ -266,9 +295,9 @@ Full request/response documentation with expandable examples: [SDK Docs →](htt
 
 ### Cron
 - `POST /cron/trigger` · JWT — manual trigger from the portal's "Check now" button
-- `POST /cron/nightly` · Bearer `CRON_SECRET` — external trigger called by `.github/workflows/nightly-cron.yml` at 02:00 UTC
+- `POST /cron/nightly` · Bearer `CRON_SECRET` — for an outside scheduler
 
-Both cron endpoints call the same `runNightlyAggregation()`; triggering one has no effect on the other's schedule or logs.
+The check has to run once a night. With `RUN_NIGHTLY_CHECK=true`, as in Docker Compose, the server does it itself at 02:00 UTC. Otherwise something outside has to call `/cron/nightly`, like [`nightly-cron.yml`](.github/workflows/nightly-cron.yml).
 
 ---
 
@@ -365,48 +394,25 @@ The **aggregation pipeline** runs nightly at 02:00 UTC:
 
 React 18 with React Router v6. App context lives in the URL (`/apps/:appId/...`) — no app ID in localStorage. Auth is JWT. The landing page (`/`) and docs (`/docs`) are public; all other routes require a valid token.
 
-### Running Locally
+### Running your own server
 
-**Prerequisites:** Node.js 18+, PostgreSQL 14+, Android Studio (SDK/demo-app only)
+`docker compose up -d` is enough for a team. Before real users' phones report to it:
 
-#### Server
+- **Put HTTPS in front of it**, with a reverse proxy such as Caddy or a hosting provider. Release builds of Android apps refuse plain HTTP.
+- **Back up the database:** `docker compose exec -T db pg_dump -U featurepulse featurepulse > backup.sql`
+- **Know that anyone who reaches the portal can register.** They see only their own apps. Keep the portal inside your network if you don't want that; phones only need `/api/v1/events` and `/api/v1/apps/config`.
 
-```bash
-cd server
-cp .env.example .env       # fill in DATABASE_URL, JWT_SECRET, PORT, CORS_ORIGIN
-                           # optionally add OPENROUTER_API_KEY for AI Insights
-npx prisma migrate deploy
-npm run dev                # http://localhost:3000
-```
+| Variable | Meaning |
+|---|---|
+| `FEATUREPULSE_PORT` | Port of the portal and API (default 8080) |
+| `JWT_SECRET` | Signs logins. Without it a random one is created on the first start and kept |
+| `OPENROUTER_API_KEY` | Turns on AI Insights |
 
-#### Portal
+Set them in a `.env` file next to `docker-compose.yml`. To update, run `git pull` and `docker compose up -d --build`; the database is migrated on start.
 
-```bash
-cd portal
-npm install
-npm run dev                # http://localhost:5173
-```
+### Working on the code
 
-#### Demo app against your local server
-
-```bash
-./gradlew :demo-app:installDebug -PFP_SERVER_URL=http://10.0.2.2:3000 -PFP_API_KEY=fp_... -PFP_APP_ID=...
-```
-
-`10.0.2.2` is your computer as seen from the emulator. For a phone connected by USB, run `adb reverse tcp:3000 tcp:3000` and use `http://localhost:3000`.
-
-#### Seed demo data
-
-```bash
-cd server
-npm run seed -- your@email.com   # creates six demo apps with 60 days of data
-```
-
-#### Tests
-
-```bash
-cd server && npx jest --forceExit --runInBand
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for running the server and portal without Docker, and for the tests.
 
 ---
 
@@ -469,6 +475,12 @@ In `nightly` mode, `AppInsight` is pre-computed during the cron run and stored i
 - **Feature ID is a content hash:** `Feature.id` is `SHA256(screenName + resourceId)` — the fingerprint. This means the same button is always the same feature regardless of when it was first seen or which session reported it. No deduplication step needed at ingestion time.
 - **`RawEvent.featureId` is a soft reference:** Events can arrive before the `Feature` row is created (if the SDK sends a batch before the discover call completes). Using a string fingerprint instead of a foreign key avoids a race condition at ingestion.
 - **Thresholds stored on `App`:** an app with 500 users and one with 5 million need different ones. For a single feature that is rarely used on purpose, mark it as essential instead.
+
+---
+
+## Contributing and security
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ---
 

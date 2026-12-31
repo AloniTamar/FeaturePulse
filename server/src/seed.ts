@@ -2,8 +2,8 @@
 // Everything here is invented. States are not written directly: the real check decides them.
 import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
-import { prisma } from '../src/db/client'
-import { classifyAllFeatures } from '../src/services/classification'
+import { prisma } from './db/client'
+import { classifyAllFeatures } from './services/classification'
 
 /** How people treat a feature: use it, see it and ignore it, never get to it, use it and stop, or it is brand new. */
 type Kind = 'used' | 'ignored' | 'unreached' | 'left' | 'new'
@@ -106,8 +106,8 @@ async function main() {
     user = await prisma.user.create({ data: { email: EMAIL, passwordHash: await bcrypt.hash(PASSWORD, 10) } })
     console.log(`Created user ${EMAIL} / ${PASSWORD}`)
   }
-  // Remove existing demo apps so running it again is safe
-  await prisma.app.deleteMany({ where: { userId: user.id, name: { in: APPS.map(a => a.name) } } })
+  // Replace demo apps from an earlier run. A real app with the same name has no demo devices, and stays
+  await prisma.app.deleteMany({ where: { userId: user.id, name: { in: APPS.map(a => a.name) }, devices: { some: { deviceId: { startsWith: 'demo-' } } } } })
 
   for (const { name, packageName, screens } of APPS) {
     const apiKey = 'fp_' + crypto.randomBytes(24).toString('hex')

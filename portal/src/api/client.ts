@@ -1,6 +1,7 @@
 import type { Reason } from '../reasons'
 
-export const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+/** An empty VITE_API_URL means the server answers on the portal's own address, as in docker-compose.yml. */
+export const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000') || window.location.origin
 
 function getToken() { return localStorage.getItem('fp_token') }
 export function setToken(t: string) { localStorage.setItem('fp_token', t) }

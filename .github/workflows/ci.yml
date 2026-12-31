@@ -98,3 +98,24 @@ jobs:
         env:
           VITE_API_URL: https://placeholder.example.com
         run: cd portal && npm run build
+
+  quick-start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start everything like the README says
+        run: docker compose up -d --wait
+
+      - name: Register an account, add demo data and read it back
+        run: |
+          set -eo pipefail
+          api=http://localhost:8080/api/v1
+          token=$(curl -sf $api/auth/register -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"password123"}' | jq -er .token)
+          docker compose exec -T server node dist/seed.js ci@example.com
+          curl -sf $api/apps -H "Authorization: Bearer $token" | jq -e 'length == 6'
+          curl -sf http://localhost:8080/ | grep -q '<div id="root">'
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
