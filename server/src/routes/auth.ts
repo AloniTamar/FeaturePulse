@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { z } from 'zod'
 import { jwtAuth, type AuthRequest } from '../middleware/auth'
+import { loginRateLimit } from '../middleware/rateLimit'
 import { logger } from '../lib/logger'
 
 export const authRouter = Router()
@@ -37,7 +38,7 @@ authRouter.post('/register', async (req, res) => {
   }
 })
 
-authRouter.post('/login', async (req, res) => {
+authRouter.post('/login', loginRateLimit, async (req, res) => {
   const result = LoginSchema.safeParse(req.body)
   if (!result.success) return res.status(400).json({ error: result.error.flatten() })
 
@@ -67,7 +68,8 @@ authRouter.post('/login', async (req, res) => {
         featureCount: a._count.features,
       })),
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -76,7 +78,8 @@ authRouter.delete('/me', jwtAuth, async (req: AuthRequest, res) => {
   try {
     await prisma.user.delete({ where: { id: req.userId! } })
     res.status(204).end()
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -100,7 +103,8 @@ authRouter.patch('/me/password', jwtAuth, async (req: AuthRequest, res) => {
     const passwordHash = await bcrypt.hash(result.data.newPassword, 10)
     await prisma.user.update({ where: { id: req.userId! }, data: { passwordHash } })
     res.status(204).end()
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })

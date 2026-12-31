@@ -11,8 +11,8 @@ if (process.env.SENTRY_DSN) {
 
 import express from 'express'
 import cors from 'cors'
-import pinoHttp from 'pino-http'
-import { logger } from './lib/logger'
+import { logger, requestLogger } from './lib/logger'
+import { startupProblem } from './lib/startup'
 import { eventsRouter } from './routes/events'
 import { featuresRouter } from './routes/features'
 import { candidatesRouter } from './routes/candidates'
@@ -27,16 +27,16 @@ import { prisma } from './db/client'
 
 const app = express()
 
-const corsOrigin = process.env.CORS_ORIGIN
-if (!corsOrigin && process.env.NODE_ENV === 'production') {
-  console.error('FATAL: CORS_ORIGIN must be set in production')
+const problem = startupProblem(process.env)
+if (problem) {
+  console.error(`FATAL: ${problem}`)
   process.exit(1)
 }
-app.use(cors({ origin: corsOrigin ?? '*' }))
+app.use(cors({ origin: process.env.CORS_ORIGIN ?? '*' }))
 app.use(express.json({ limit: '2mb' }))
 
 if (process.env.NODE_ENV !== 'test') {
-  app.use(pinoHttp({ logger }))
+  app.use(requestLogger())
 }
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }))

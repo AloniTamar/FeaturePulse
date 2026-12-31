@@ -25,3 +25,14 @@ export const deviceRateLimit = rateLimit({
   legacyHeaders: false,
   message,
 })
+
+/** Stops password guessing. Per account and not per IP, because behind a proxy everyone shares one IP. */
+export const loginRateLimit = rateLimit({
+  windowMs: WINDOW_MS,
+  max: 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => String(req.body?.email ?? '').trim().toLowerCase(),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many wrong passwords. Try again in 15 minutes.' },
+})

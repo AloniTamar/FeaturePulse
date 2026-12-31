@@ -5,6 +5,7 @@ import { classifyAllFeatures, describeFeature, type Evidence } from '../services
 import { newAgentToken } from './mcp'
 import crypto from 'crypto'
 import { z } from 'zod'
+import { logger } from '../lib/logger'
 
 export const appsRouter = Router()
 
@@ -63,7 +64,8 @@ appsRouter.get('/', jwtAuth, async (req: AuthRequest, res) => {
       monthlyEventQuota:    a.monthlyEventQuota,
       currentMonthEvents:   a.currentMonthEvents,
     })))
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -89,7 +91,8 @@ appsRouter.post('/', jwtAuth, async (req: AuthRequest, res) => {
       id: app.id, name: app.name, packageName: app.packageName,
       apiKey: app.apiKey, createdAt: app.createdAt, featureCount: app._count.features,
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -133,7 +136,8 @@ appsRouter.patch('/:appId', jwtAuth, async (req: AuthRequest, res) => {
       aiInsightsEnabled:    updated.aiInsightsEnabled,
       aiInsightsMode:       updated.aiInsightsMode,
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -145,7 +149,8 @@ appsRouter.delete('/:appId', jwtAuth, async (req: AuthRequest, res) => {
     if (!owned) return
     await prisma.app.delete({ where: { id: req.params.appId } })
     res.status(204).end()
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -161,7 +166,8 @@ appsRouter.post('/:appId/rotate-key', jwtAuth, async (req: AuthRequest, res) => 
       data: { apiKey: newKey, apiKeyHash: newKey },
     })
     res.json({ apiKey: updated.apiKey })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -174,7 +180,8 @@ appsRouter.post('/:appId/agent-token', jwtAuth, async (req: AuthRequest, res) =>
     const { token, hash } = newAgentToken()
     await prisma.app.update({ where: { id: owned.id }, data: { agentTokenHash: hash } })
     res.status(201).json({ token })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -186,7 +193,8 @@ appsRouter.delete('/:appId/agent-token', jwtAuth, async (req: AuthRequest, res) 
     if (!owned) return
     await prisma.app.update({ where: { id: owned.id }, data: { agentTokenHash: null } })
     res.status(204).end()
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -201,7 +209,8 @@ appsRouter.put('/:appId/config', jwtAuth, async (req: AuthRequest, res) => {
       data: { config: req.body },
     })
     res.json(app.config)
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(500).json({ error: 'Internal server error' })
   }
 })
@@ -239,7 +248,8 @@ appsRouter.get('/:appId/features', jwtAuth, async (req: AuthRequest, res) => {
       })),
       pagination: { page: parseInt(page as string), limit: parseInt(limit as string), total },
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -251,7 +261,8 @@ appsRouter.get('/:appId/export', jwtAuth, async (req: AuthRequest, res) => {
     if (!owned) return
     const features = await prisma.feature.findMany({ where: { appId: req.params.appId } })
     if ((req.query.format as string) === 'csv') {
-      const csvEscape = (val: string) => `"${val.replace(/"/g, '""')}"`
+      // Names come from the app, and the API key in it is public. A leading ' keeps spreadsheets from running them
+      const csvEscape = (val: string) => `"${val.replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`
       const header = 'featureId,elementType,resourceName,screenName,reason,viewers,users,stoppedUsers,decision,lastInteraction\n'
       const evidenceCells = (e: Evidence | null) => e ? [e.viewers, e.users, e.stoppedUsers] : ['', '', '']
       const rows = features.map(f =>
@@ -265,7 +276,8 @@ appsRouter.get('/:appId/export', jwtAuth, async (req: AuthRequest, res) => {
       return res.send(header + rows)
     }
     res.json(features)
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })

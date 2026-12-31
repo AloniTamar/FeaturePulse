@@ -10,6 +10,7 @@ import { prisma } from '../db/client'
 import type { AuthRequest } from '../middleware/auth'
 import { appRateLimit } from '../middleware/rateLimit'
 import { describeFeature } from '../services/classification'
+import { logger } from '../lib/logger'
 
 export const mcpRouter = Router()
 
@@ -28,7 +29,8 @@ async function agentAuth(req: AuthRequest, res: Response, next: NextFunction) {
     if (!app) return res.status(401).json({ error: 'Invalid agent token' })
     req.appId = app.id
     next()
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 }
@@ -122,7 +124,8 @@ mcpRouter.post('/', appRateLimit(3000), agentAuth, async (req: AuthRequest, res)
     res.on('close', () => { transport.close(); server.close() })
     await server.connect(transport)
     await transport.handleRequest(req, res, req.body)
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     if (!res.headersSent) res.status(503).json({ error: 'Service unavailable' })
   }
 })

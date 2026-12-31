@@ -2,6 +2,7 @@
 import { Request, Response, NextFunction } from 'express'
 import { prisma } from '../db/client'
 import jwt from 'jsonwebtoken'
+import { logger } from '../lib/logger'
 
 export interface AuthRequest extends Request {
   appId?: string
@@ -18,7 +19,8 @@ export async function apiKeyAuth(req: AuthRequest, res: Response, next: NextFunc
     if (!app) return res.status(401).json({ error: 'Invalid API key' })
     req.appId = app.id
     next()
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 }
