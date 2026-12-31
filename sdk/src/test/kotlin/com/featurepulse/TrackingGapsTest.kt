@@ -13,6 +13,8 @@ import android.widget.PopupMenu
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.featurepulse.internal.ElementSource
+import com.featurepulse.internal.HostedElement
 import com.featurepulse.internal.buffer.EventBuffer
 import com.featurepulse.internal.discovery.DiscoveryQueue
 import com.featurepulse.internal.discovery.Fingerprinter
@@ -24,6 +26,7 @@ import com.featurepulse.internal.model.EventType
 import com.featurepulse.internal.model.RawEvent
 import com.featurepulse.internal.session.SessionManager
 import com.featurepulse.internal.tracking.EventRecorder
+import com.featurepulse.internal.tracking.TouchInterceptor
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -253,5 +256,68 @@ class TrackingGapsTest {
         FeaturePulse.disable()
         initSdk()
         assertFalse(FeaturePulse.isEnabled())
+    }
+
+    // --- elements inside views that draw their own content ---
+
+    private class FakeSource(val host: View, val tag: String?, val screen: String? = null) : ElementSource {
+        private val element get() = HostedElement("Button", tag, "/Button[0]", screen) { true }
+        override fun handles(view: View) = view === host
+        override fun elements(host: View) = listOf(element)
+        override fun elementAt(host: View, screenX: Float, screenY: Float) = element
+    }
+
+    @Test
+    fun `a hosted element keeps the id of a view with the same name, and is unstable without one`() {
+        val screens = ScreenRegistry().apply { currentActivityScreen = "Main" }
+        val host = View(app)
+        val root = FrameLayout(app).apply { addView(host) }
+        val hosts = mutableListOf<View>()
+        val tagged = ViewTreeScanner(screens, IgnoreRules(), listOf(FakeSource(host, "btn_save")))
+        tagged.scan(root, "Main", hosts = hosts)
+
+        assertEquals(listOf(host), hosts)
+        val found = tagged.scanHost(host).single().second
+        assertEquals(Fingerprinter.sha256("Main:btn_save"), found.featureId)
+        assertTrue(found.stableId)
+        assertFalse(ViewTreeScanner(screens, IgnoreRules(), listOf(FakeSource(host, null))).scanHost(host).single().second.stableId)
+    }
+
+    @Test
+    fun `a hosted element uses its own screen name, and is ignored with any screen around it`() {
+        val screens = ScreenRegistry().apply { currentActivityScreen = "Main" }
+        val host = View(app)
+        val rules = IgnoreRules()
+        val scanner = ViewTreeScanner(screens, rules, listOf(FakeSource(host, "a", "Details")))
+        assertEquals("Details", scanner.hostedElementAt(host, 0f, 0f)!!.screenName)
+        rules.ignoreScreen("Main")
+        assertNull(scanner.hostedElementAt(host, 0f, 0f))
+        assertTrue(scanner.scanHost(host).isEmpty())
+    }
+
+    @Test
+    fun `a tap goes to the hosted element, or to the clickable view around it`() {
+        val activity = resumedActivity()
+        val host = View(activity)
+        val parent = FrameLayout(activity).apply { isClickable = true; addView(host) }
+        activity.setContentView(parent)
+        shadowOf(Looper.getMainLooper()).idle()
+        val log = mutableListOf<String>()
+        fun tap(hostHasElement: Boolean) {
+            val interceptor = TouchInterceptor(
+                activity.window.callback, parent,
+                onTapInside = { view, _, _ -> (view === host && hostHasElement).also { if (it) log += "hosted" } },
+                onTap = { log += if (it === parent) "parent" else "other" }
+            )
+            val at = IntArray(2).also(host::getLocationOnScreen)
+            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+                val e = MotionEvent.obtain(0, 0, action, at[0] + 5f, at[1] + 5f, 0)
+                interceptor.dispatchTouchEvent(e)
+                e.recycle()
+            }
+        }
+        tap(true)
+        tap(false)
+        assertEquals(listOf("hosted", "parent"), log)
     }
 }

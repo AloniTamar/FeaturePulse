@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.recyclerview.widget.RecyclerView
+import com.featurepulse.internal.HostedElement
 import com.featurepulse.internal.model.DiscoveredElement
 import java.security.MessageDigest
 
@@ -21,6 +22,19 @@ internal object Fingerprinter {
             screenName    = screenName,
             hierarchyPath = hierarchyPath,
             stableId      = resourceName != null && !isFrameworkId(view.id)
+        )
+    }
+
+    /** Same id as a view whose resource id equals the tag, so moving a button to Compose keeps its history. */
+    internal fun describe(host: View, hosted: HostedElement, screenName: String): DiscoveredElement {
+        val hierarchyPath = getHierarchyPath(host) + hosted.path
+        return DiscoveredElement(
+            featureId     = generate(screenName, hosted.tag, hosted.type, hierarchyPath),
+            viewClass     = hosted.type,
+            resourceName  = hosted.tag,
+            screenName    = screenName,
+            hierarchyPath = hierarchyPath,
+            stableId      = hosted.tag != null
         )
     }
 

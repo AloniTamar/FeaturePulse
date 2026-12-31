@@ -3,4 +3,4 @@ jdk:
 before_install:
   - sdk auto-update --yes
 install:
-  - ./gradlew :sdk:assembleRelease :sdk:publishToMavenLocal
+  - ./gradlew :sdk:publishToMavenLocal :sdk-compose:publishToMavenLocal

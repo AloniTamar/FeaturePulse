@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
   server-tests:
@@ -64,14 +63,14 @@ jobs:
           cache: gradle
 
       - name: Run unit tests and build the demo app
-        run: ./gradlew :sdk:testDebugUnitTest :demo-app:assembleDebug --console=plain
+        run: ./gradlew :sdk:testDebugUnitTest :sdk-compose:testDebugUnitTest :demo-app:assembleDebug :demo-app:assembleRelease --console=plain
 
       - name: Show failed tests
         if: failure()
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
-          for f in glob.glob('sdk/build/test-results/**/*.xml', recursive=True):
+          for f in glob.glob('sdk*/build/test-results/**/*.xml', recursive=True):
               for case in ET.parse(f).getroot().iter('testcase'):
                   for failure in case.findall('failure'):
                       print(case.get('classname'), '>', case.get('name'))

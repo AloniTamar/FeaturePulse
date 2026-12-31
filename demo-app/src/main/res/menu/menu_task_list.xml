@@ -23,4 +23,9 @@
         android:id="@+id/menu_settings"
         android:title="Settings"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_stats"
+        android:title="Statistics"
+        app:showAsAction="never" />
 </menu>

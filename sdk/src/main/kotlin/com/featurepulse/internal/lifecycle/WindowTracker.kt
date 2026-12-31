@@ -45,7 +45,7 @@ internal class WindowTracker(
         val window = view.phoneWindow ?: return
         val callback = window.callback ?: return
         if (callback !is TouchInterceptor) {
-            window.callback = TouchInterceptor(callback, view) { context.eventRecorder.recordTap(it) }
+            window.callback = context.touchInterceptor(callback, view)
         }
         RootWatcher(view, screen, context).also { open[view] = it::stop }.start()
     }

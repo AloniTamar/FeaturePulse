@@ -93,6 +93,7 @@ class TaskListActivity : AppCompatActivity() {
             R.id.btn_sort      -> { Toast.makeText(this, "Sort: Name / Date / Priority", Toast.LENGTH_SHORT).show(); true }
             R.id.menu_projects -> { startActivity(Intent(this, ProjectActivity::class.java)); true }
             R.id.menu_settings -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
+            R.id.menu_stats    -> { startActivity(Intent(this, StatsActivity::class.java)); true }
             else               -> super.onOptionsItemSelected(item)
         }
     }
