@@ -27,7 +27,7 @@ class ApiClientTest {
             .setAppId("com.test.app")
             .setServerUrl(server.url("/").toString().trimEnd('/'))
             .build()
-        client = ApiClient(config)
+        client = ApiClient(config, "device")
     }
 
     @After

@@ -8,6 +8,7 @@ import com.featurepulse.internal.discovery.DiscoveryQueue
 import com.featurepulse.internal.discovery.Fingerprinter
 import com.featurepulse.internal.discovery.IgnoreRules
 import com.featurepulse.internal.discovery.ScreenRegistry
+import com.featurepulse.internal.model.DiscoveredElement
 import com.featurepulse.internal.model.EventType
 import com.featurepulse.internal.model.RawEvent
 import com.featurepulse.internal.session.SessionManager
@@ -22,16 +23,18 @@ internal class EventRecorder(
     private val discoveries: DiscoveryQueue,
     private val isActive: () -> Boolean
 ) {
-    fun recordTap(view: View)        = record(view, EventType.TAP)
-    fun recordLongPress(view: View)  = record(view, EventType.LONG_PRESS)
-    fun recordImpression(view: View) = record(view, EventType.IMPRESSION)
-
-    private fun record(view: View, type: EventType) {
+    fun recordTap(view: View) {
         if (!isActive()) return
-        val screen = screens.screenFor(view)
-        if (rules.isScreenIgnored(screen) || rules.isViewIgnored(view)) return
+        val enclosing = screens.screensAround(view)
+        if (enclosing.any(rules::isScreenIgnored) || rules.isViewIgnored(view)) return
+        recordTap(Fingerprinter.describe(view, enclosing.first()))
+    }
 
-        val element = Fingerprinter.describe(view, screen)
+    fun recordTap(element: DiscoveredElement)        = record(element, EventType.TAP)
+    fun recordImpression(element: DiscoveredElement) = record(element, EventType.IMPRESSION)
+
+    private fun record(element: DiscoveredElement, type: EventType) {
+        if (!isActive()) return
         // A view can be used before a scan has seen it; make sure the server learns about it too
         discoveries.add(listOf(element))
         buffer.add(
@@ -44,6 +47,8 @@ internal class EventRecorder(
                 deviceId  = deviceId
             )
         )
-        PulseLog.d { "Recorded $type on ${element.resourceName ?: element.viewClass} ($screen), ${buffer.size()} buffered" }
+        PulseLog.d {
+            "Recorded $type on ${element.resourceName ?: element.viewClass} (${element.screenName}), ${buffer.size()} buffered"
+        }
     }
 }

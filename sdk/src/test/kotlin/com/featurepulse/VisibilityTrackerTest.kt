@@ -5,6 +5,7 @@ import android.app.Application
 import android.view.View
 import android.widget.Button
 import androidx.test.core.app.ApplicationProvider
+import com.featurepulse.internal.discovery.Fingerprinter
 import com.featurepulse.internal.tracking.VisibilityTracker
 import org.junit.Assert.*
 import org.junit.Test
@@ -35,7 +36,7 @@ class VisibilityTrackerTest {
             visibility = View.VISIBLE
             layout(0, 0, 100, 100)
         }
-        tracker.trackViews(listOf(view))
+        tracker.trackElements(listOf(view to Fingerprinter.describe(view, "Main")))
         // getGlobalVisibleRect returns false for unattached views in Robolectric, so schedulePending
         // is never called here. Full impression verification is covered in instrumented tests.
         org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
@@ -49,7 +50,7 @@ class VisibilityTrackerTest {
             impressionCount++
         }
         val view = Button(ctx).apply { layout(0, 0, 100, 100) }
-        tracker.trackViews(listOf(view))
+        tracker.trackElements(listOf(view to Fingerprinter.describe(view, "Main")))
         tracker.onScreenChanged()
         org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
         assertEquals(0, impressionCount)

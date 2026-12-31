@@ -16,7 +16,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-internal class ApiClient(private val config: PulseConfig) {
+internal class ApiClient(private val config: PulseConfig, private val deviceId: String) {
 
     private val gson = Gson()
     private val JSON = "application/json".toMediaType()
@@ -28,7 +28,7 @@ internal class ApiClient(private val config: PulseConfig) {
     suspend fun sendBatch(events: List<RawEvent>) = withContext(Dispatchers.IO) {
         val payload = BatchPayload(
             appId      = config.appId,
-            deviceId   = "sdk",
+            deviceId   = deviceId,
             sdkVersion = "1.0.0",
             events     = events
         )
@@ -44,6 +44,7 @@ internal class ApiClient(private val config: PulseConfig) {
         val request = Request.Builder()
             .url("${config.serverUrl}$path")
             .header("X-API-Key", config.apiKey)
+            .header("X-Device-Id", deviceId)
             .post(body)
             .build()
 

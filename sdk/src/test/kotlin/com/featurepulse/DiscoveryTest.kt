@@ -65,7 +65,7 @@ class DiscoveryTest {
             .build()
     )
 
-    private fun element(id: String) = DiscoveredElement(id, "Button", null, "Main", "Button[0]")
+    private fun element(id: String) = DiscoveredElement(id, "Button", null, "Main", "Button[0]", false)
 
     private fun recorder(buffer: EventBuffer, queue: DiscoveryQueue, isActive: () -> Boolean = { true }) =
         EventRecorder(buffer, SessionManager(), "dev", screens, rules, queue, isActive)
@@ -120,13 +120,13 @@ class DiscoveryTest {
 
     @Test
     fun `pending features survive process death and are not queued twice`() {
-        DiscoveryQueue(app).add(listOf(element("a"), element("a"), element("b")))
-        val restored = DiscoveryQueue(app)
+        DiscoveryQueue(app, "app").add(listOf(element("a"), element("a"), element("b")))
+        val restored = DiscoveryQueue(app, "app")
         assertEquals(listOf("a", "b"), restored.pending().map { it.featureId })
         restored.markSent(restored.pending())
         restored.add(listOf(element("a")))
         assertTrue(restored.pending().isEmpty())
-        assertTrue(DiscoveryQueue(app).pending().isEmpty())
+        assertTrue(DiscoveryQueue(app, "app").pending().isEmpty())
     }
 
     @Test
@@ -139,7 +139,7 @@ class DiscoveryTest {
 
         val scanned = scanner.scan(root, "MainActivity").single().second
         val buffer = EventBuffer()
-        recorder(buffer, DiscoveryQueue(app)).recordTap(button)
+        recorder(buffer, DiscoveryQueue(app, "app")).recordTap(button)
 
         assertEquals("ProfileFragment", scanned.screenName)
         assertEquals(scanned.featureId, buffer.peek().single().featureId)
@@ -178,14 +178,14 @@ class DiscoveryTest {
         rules.ignoreScreen("Main")
         assertTrue(scanner.scan(root, "Main").isEmpty())
         val buffer = EventBuffer()
-        recorder(buffer, DiscoveryQueue(app)).apply { recordTap(button); recordTap(other) }
+        recorder(buffer, DiscoveryQueue(app, "app")).apply { recordTap(button); recordTap(other) }
         assertEquals(0, buffer.size())
     }
 
     @Test
     fun `nothing is recorded while tracking is off`() {
         val buffer = EventBuffer()
-        val queue = DiscoveryQueue(app)
+        val queue = DiscoveryQueue(app, "app")
         recorder(buffer, queue) { false }.recordTap(Button(app))
         assertEquals(0, buffer.size())
         assertTrue(queue.pending().isEmpty())

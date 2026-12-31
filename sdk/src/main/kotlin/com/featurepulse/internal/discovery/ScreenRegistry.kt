@@ -24,12 +24,14 @@ internal class ScreenRegistry {
     @Synchronized
     fun fragmentScreenAt(view: View): String? = fragmentRoots[view]
 
-    fun screenFor(view: View): String {
+    /** The screens [view] is part of, from the closest fragment out to the activity. Never empty. */
+    fun screensAround(view: View): List<String> {
+        val names = mutableListOf<String>()
         var current: View? = view
         while (current != null) {
-            fragmentScreenAt(current)?.let { return it }
+            fragmentScreenAt(current)?.let { names += it }
             current = current.parent as? View
         }
-        return currentActivityScreen
+        return names + currentActivityScreen
     }
 }

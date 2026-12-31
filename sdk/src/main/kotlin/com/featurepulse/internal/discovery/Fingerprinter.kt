@@ -1,7 +1,9 @@
 package com.featurepulse.internal.discovery
 
+import android.content.res.Resources
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.recyclerview.widget.RecyclerView
 import com.featurepulse.internal.model.DiscoveredElement
 import java.security.MessageDigest
@@ -17,9 +19,26 @@ internal object Fingerprinter {
             viewClass     = viewClass,
             resourceName  = resourceName,
             screenName    = screenName,
-            hierarchyPath = hierarchyPath
+            hierarchyPath = hierarchyPath,
+            stableId      = resourceName != null && !isFrameworkId(view.id)
         )
     }
+
+    /** Same id as a toolbar button for this item, so moving it into the overflow menu changes nothing. */
+    internal fun describeMenuItem(resources: Resources, itemId: Int, screenName: String): DiscoveredElement? {
+        val resourceName = resourceName(resources, itemId) ?: return null
+        return DiscoveredElement(
+            featureId     = generate(screenName, resourceName, "MenuItem", "Menu"),
+            viewClass     = "MenuItem",
+            resourceName  = resourceName,
+            screenName    = screenName,
+            hierarchyPath = "Menu",
+            stableId      = !isFrameworkId(itemId)
+        )
+    }
+
+    /** Framework ids such as button1 are shared by every alert dialog, so they do not identify a feature. */
+    private fun isFrameworkId(id: Int) = id ushr 24 == 0x01
 
     internal fun generate(screenName: String, resourceName: String?, viewClass: String, hierarchyPath: String): String {
         val input = if (resourceName != null) {
@@ -30,10 +49,12 @@ internal object Fingerprinter {
         return sha256(input)
     }
 
-    internal fun getResourceName(view: View): String? = try {
-        if (view.id == View.NO_ID) null
-        else view.resources?.getResourceEntryName(view.id)
-    } catch (e: Exception) {
+    internal fun getResourceName(view: View): String? =
+        if (view.id == View.NO_ID) null else view.resources?.let { resourceName(it, view.id) }
+
+    private fun resourceName(resources: Resources, id: Int): String? = try {
+        resources.getResourceEntryName(id)
+    } catch (e: Resources.NotFoundException) {
         null
     }
 
@@ -50,6 +71,8 @@ internal object Fingerprinter {
             current = vg
             parent = vg.parent
         }
+        val window = current.layoutParams as? WindowManager.LayoutParams
+        if (window?.type == WindowManager.LayoutParams.TYPE_APPLICATION) parts.addFirst("Dialog")
         return parts.joinToString("/")
     }
 

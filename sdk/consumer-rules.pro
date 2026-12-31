@@ -3,6 +3,10 @@
 -keepclassmembers class com.featurepulse.** { *; }
 -dontwarn com.featurepulse.**
 
+# Fragment class names are part of a feature's id. Renamed differently in every release, each
+# release would look like a new set of features.
+-keepnames class * extends androidx.fragment.app.Fragment
+
 # OkHttp (transitive dependency)
 -dontwarn okhttp3.**
 -dontwarn okio.**

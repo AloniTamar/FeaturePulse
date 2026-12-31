@@ -23,6 +23,7 @@ internal class SyncWorker(
 
     companion object {
         private const val WORK_NAME = "fp_sync_worker"
+        private const val SYNC_NOW = "fp_sync_now"
 
         internal fun resultFor(succeeded: Boolean, attemptCount: Int): Result =
             when {
@@ -31,8 +32,16 @@ internal class SyncWorker(
                 else -> Result.failure()
             }
 
-        fun schedule(context: Context, config: PulseConfig) {
-            val constraints = Constraints.Builder()
+        /** Sends soon instead of waiting for the periodic run, still respecting the network settings. */
+        fun syncNow(context: Context, config: PulseConfig) {
+            val request = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(constraints(config))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(SYNC_NOW, ExistingWorkPolicy.KEEP, request)
+        }
+
+        private fun constraints(config: PulseConfig) = Constraints.Builder()
                 .apply {
                     if (config.syncOnWifiOnly) {
                         setRequiredNetworkType(NetworkType.UNMETERED)
@@ -42,11 +51,12 @@ internal class SyncWorker(
                 }
                 .build()
 
+        fun schedule(context: Context, config: PulseConfig) {
             val request = PeriodicWorkRequestBuilder<SyncWorker>(
                 config.syncIntervalMs, TimeUnit.MILLISECONDS,
                 (config.syncIntervalMs * 0.2).toLong().coerceAtLeast(5 * 60_000L), TimeUnit.MILLISECONDS
             )
-                .setConstraints(constraints)
+                .setConstraints(constraints(config))
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
 
@@ -59,6 +69,7 @@ internal class SyncWorker(
 
         fun cancelAll(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+            WorkManager.getInstance(context).cancelUniqueWork(SYNC_NOW)
         }
     }
 }

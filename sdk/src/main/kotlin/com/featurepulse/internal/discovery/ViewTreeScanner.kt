@@ -30,8 +30,10 @@ internal class ViewTreeScanner(
     ) {
         if (depth > maxDepth) return
         val screen = screens.fragmentScreenAt(view) ?: parentScreen
+        // Everything inside an ignored screen is ignored, nested fragments included
+        if (rules.isScreenIgnored(screen)) return
 
-        if (!rules.isScreenIgnored(screen) && !rules.isViewIgnored(view) && InteractiveViewFilter.isInteractive(view)) {
+        if (InteractiveViewFilter.isInteractive(view) && !rules.isViewIgnored(view)) {
             result.add(Pair(view, Fingerprinter.describe(view, screen)))
         }
 

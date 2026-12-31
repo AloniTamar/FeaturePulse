@@ -12,5 +12,10 @@ internal class IgnoreRules(excludedScreens: Collection<String> = emptyList()) {
     fun ignoreView(viewId: Int)    { if (viewId != View.NO_ID) viewIds.add(viewId) }
 
     fun isScreenIgnored(name: String): Boolean = name in screens
-    fun isViewIgnored(view: View): Boolean = view.id != View.NO_ID && view.id in viewIds
+    fun isIdIgnored(id: Int): Boolean = id != View.NO_ID && id in viewIds
+    fun isViewIgnored(view: View): Boolean =
+        isIdIgnored(view.id) || Fingerprinter.getResourceName(view) == BOTTOM_SHEET_BACKDROP
+
+    /** Material's clickable area behind a bottom sheet. Tapping it closes the sheet; it is not a feature. */
+    private companion object { const val BOTTOM_SHEET_BACKDROP = "touch_outside" }
 }
