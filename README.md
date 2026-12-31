@@ -184,6 +184,29 @@ Confidence is **high** when ten times the required people back the answer (for *
 
 **Features** lists every element with its reason. Click one to see people per day. **Ignore** leaves an element out entirely, which suits system UI. **Transitions** is the log of reason changes. Both export to CSV.
 
+### Let a coding agent remove it
+
+FeaturePulse has an MCP server at `/mcp`. In **Settings → Coding agents**, create a token and run the command it shows, for example:
+
+```bash
+claude mcp add --transport http featurepulse https://your-server/mcp --header "Authorization: Bearer fpa_..."
+```
+
+| Tool | What it does |
+|---|---|
+| `list_removal_candidates` | What the team approved for removal, or what is still undecided |
+| `get_evidence` | People, reason, confidence and warnings for one feature, and how to find it in the code |
+| `get_decision` | The team's decision, and whether the removal may go ahead right now |
+| `mark_removed` | Records that an approved removal is done. The only tool that changes anything |
+
+A token opens one app. It is stored only as a hash, and you can revoke it. The SDK's API key does not work here, because anyone can read it from your APK.
+
+The [`remove-feature`](skills/remove-feature/SKILL.md) skill takes one approved feature, removes it with everything only it used, and opens a pull request with the evidence. Copy the folder into `.claude/skills/` in your Android project and ask Claude Code to remove an approved feature.
+
+### AI Insights
+
+Optional, enabled in **Settings → AI Insights**. An AI model writes a short summary under the candidates, either once a night or on each visit. Feature names and counts are sent to OpenRouter.
+
 ### Settings
 
 Configure per-app:
@@ -213,6 +236,8 @@ Full request/response documentation with expandable examples: [SDK Docs →](htt
 - `PATCH /apps/:appId` · JWT
 - `DELETE /apps/:appId` · JWT
 - `POST /apps/:appId/rotate-key` · JWT
+- `POST /apps/:appId/agent-token` · JWT
+- `DELETE /apps/:appId/agent-token` · JWT
 - `GET /apps/config?appId=<id>`
 - `PUT /apps/:appId/config` · JWT
 
@@ -235,6 +260,9 @@ Full request/response documentation with expandable examples: [SDK Docs →](htt
 ### SDK
 - `POST /events/batch` · API Key
 - `POST /events/discover` · API Key
+
+### Coding agents
+- `POST /mcp` · Agent token — MCP over HTTP
 
 ### Cron
 - `POST /cron/trigger` · JWT — manual trigger from the portal's "Check now" button

@@ -90,6 +90,8 @@ featuresRouter.patch('/:featureId/decision', jwtAuth, async (req: AuthRequest, r
         decision,
         decisionNote: decision && note ? note : null,
         decidedAt: decision ? now : null,
+        removedAt: null,
+        removalUrl: null,
         // One more window, so that the next look is at new numbers
         checkAgainAt: decision === 'check_again' ? new Date(now.getTime() + existing.app.windowDays * 86_400_000) : null,
       },

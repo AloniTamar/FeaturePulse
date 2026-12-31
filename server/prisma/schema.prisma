@@ -21,6 +21,8 @@ model App {
   packageName String
   apiKey      String   @unique
   apiKeyHash  String
+  /// SHA-256 of the token that lets a coding agent read this app's candidates over MCP
+  agentTokenHash String? @unique
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
@@ -74,6 +76,9 @@ model Feature {
   decisionNote     String?
   decidedAt        DateTime?
   checkAgainAt     DateTime?
+  /// Set when an approved removal has been merged
+  removedAt        DateTime?
+  removalUrl       String?
   isIgnored        Boolean   @default(false)
   stableId         Boolean   @default(true)
   metadata         Json      @default("{}")

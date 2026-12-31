@@ -122,6 +122,14 @@ const ENDPOINTS: Endpoint[] = [
     },
   },
   {
+    method: 'POST', path: '/apps/:appId/agent-token', auth: 'JWT', desc: 'Create a token for coding agents (MCP), replacing the previous one',
+    details: {
+      description: 'Shown once and stored only as a hash. Use it with the MCP server at /mcp, outside /api/v1. DELETE on the same path revokes it.',
+      response: `{ "token": "fpa_..." }`,
+      errors: '403 not owner · 404 not found',
+    },
+  },
+  {
     method: 'GET', path: '/apps/config?appId=<id>', auth: 'None', desc: 'SDK — fetch remote config (sync interval, sampling rate)',
     details: {
       description: 'SDK polls this endpoint for remote configuration.',

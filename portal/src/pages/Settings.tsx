@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, type AppSummary } from '../api/client'
+import AgentAccessCard from '../components/AgentAccessCard'
 import { useApp } from '../context/AppContext'
 
 function NumberInput({ label, description, value, onChange, min = 1, max = 365, unit = 'days' }: {
@@ -317,6 +318,8 @@ export default function Settings() {
           {retentionSaved && <span className="text-green-600 font-medium" style={{ fontSize: 13 }}>✓ Saved</span>}
         </div>
       </div>
+
+      <AgentAccessCard key={activeApp.id} appId={activeApp.id} hasToken={activeApp.hasAgentToken} onChange={reloadApps} />
 
       {/* AI Insights */}
       <div className="bg-white rounded-card border border-slate-200 p-6 mb-5">
