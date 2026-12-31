@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../db/client'
 import { jwtAuth, type AuthRequest } from '../middleware/auth'
 import { classifyAllFeatures, describeFeature, type Evidence } from '../services/classification'
+import { newAgentToken } from './mcp'
 import crypto from 'crypto'
 import { z } from 'zod'
 
@@ -58,6 +59,7 @@ appsRouter.get('/', jwtAuth, async (req: AuthRequest, res) => {
       aiInsightsEnabled:    a.aiInsightsEnabled,
       aiInsightsMode:       a.aiInsightsMode,
       hasCustomApiKey:      a.openRouterApiKey !== null,
+      hasAgentToken:        a.agentTokenHash !== null,
       monthlyEventQuota:    a.monthlyEventQuota,
       currentMonthEvents:   a.currentMonthEvents,
     })))
@@ -164,6 +166,31 @@ appsRouter.post('/:appId/rotate-key', jwtAuth, async (req: AuthRequest, res) => 
   }
 })
 
+// POST /api/v1/apps/:appId/agent-token — a token for coding agents, shown once. Replaces the previous one.
+appsRouter.post('/:appId/agent-token', jwtAuth, async (req: AuthRequest, res) => {
+  try {
+    const owned = await requireOwnership(req, res, req.params.appId)
+    if (!owned) return
+    const { token, hash } = newAgentToken()
+    await prisma.app.update({ where: { id: owned.id }, data: { agentTokenHash: hash } })
+    res.status(201).json({ token })
+  } catch {
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
+// DELETE /api/v1/apps/:appId/agent-token
+appsRouter.delete('/:appId/agent-token', jwtAuth, async (req: AuthRequest, res) => {
+  try {
+    const owned = await requireOwnership(req, res, req.params.appId)
+    if (!owned) return
+    await prisma.app.update({ where: { id: owned.id }, data: { agentTokenHash: null } })
+    res.status(204).end()
+  } catch {
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // PUT /api/v1/apps/:appId/config — SDK remote config update
 appsRouter.put('/:appId/config', jwtAuth, async (req: AuthRequest, res) => {
   try {
@@ -173,7 +200,7 @@ appsRouter.put('/:appId/config', jwtAuth, async (req: AuthRequest, res) => {
       where: { id: req.params.appId },
       data: { config: req.body },
     })
-    res.json(app)
+    res.json(app.config)
   } catch {
     res.status(500).json({ error: 'Internal server error' })
   }

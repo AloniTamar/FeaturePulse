@@ -95,7 +95,7 @@ export default function Candidates() {
 
   const { candidates, decided, counts } = data
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
-  const backInUse = decided.filter(f => f.decision === 'remove' && f.state === 'in_use')
+  const backInUse = decided.filter(f => f.decision === 'remove' && !f.removedAt && f.state === 'in_use')
 
   return (
     <div style={{ maxWidth: 860 }}>

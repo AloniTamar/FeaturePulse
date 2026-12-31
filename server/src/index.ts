@@ -16,6 +16,7 @@ import { logger } from './lib/logger'
 import { eventsRouter } from './routes/events'
 import { featuresRouter } from './routes/features'
 import { candidatesRouter } from './routes/candidates'
+import { mcpRouter } from './routes/mcp'
 import { insightsRouter } from './routes/insights'
 import { appsRouter } from './routes/apps'
 import { authRouter } from './routes/auth'
@@ -73,6 +74,8 @@ app.use('/api/v1/events',   eventsRouter)
 app.use('/api/v1/features', featuresRouter)
 app.use('/api/v1',          candidatesRouter)
 app.use('/api/v1',          insightsRouter)
+
+app.use('/mcp',             mcpRouter)
 
 if (process.env.NODE_ENV !== 'test') {
   startCronJobs()

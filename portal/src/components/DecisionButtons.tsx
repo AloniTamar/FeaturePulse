@@ -38,6 +38,8 @@ export default function DecisionButtons({ feature, onChange }: Props) {
             {feature.decidedAt && ` on ${new Date(feature.decidedAt).toLocaleDateString()}`}
             {feature.checkAgainAt && `, back on ${new Date(feature.checkAgainAt).toLocaleDateString()}`}
             {feature.decisionNote && ` · ${feature.decisionNote}`}
+            {feature.removedAt && ` · Removed on ${new Date(feature.removedAt).toLocaleDateString()} `}
+            {feature.removalUrl && <a href={feature.removalUrl} target="_blank" rel="noreferrer" className="text-indigo-600">See the change</a>}
           </span>
           <button
             onClick={() => save(api.decide(feature.id, null))} disabled={saving}

@@ -1,6 +1,6 @@
 import type { Reason } from '../reasons'
 
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+export const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 function getToken() { return localStorage.getItem('fp_token') }
 export function setToken(t: string) { localStorage.setItem('fp_token', t) }
@@ -74,6 +74,12 @@ export const api = {
   decide: (featureId: string, decision: Decision | null, note?: string) =>
     request<Feature>(`/features/${featureId}/decision`, { method: 'PATCH', body: JSON.stringify({ decision, note }) }),
 
+  createAgentToken: (appId: string) =>
+    request<{ token: string }>(`/apps/${appId}/agent-token`, { method: 'POST' }),
+
+  revokeAgentToken: (appId: string) =>
+    request<void>(`/apps/${appId}/agent-token`, { method: 'DELETE' }),
+
   setEssential: (featureId: string, essential: boolean) =>
     request<Feature>(`/features/${featureId}/essential`, { method: 'PATCH', body: JSON.stringify({ essential }) }),
 
@@ -113,6 +119,7 @@ export interface AppSummary {
   aiInsightsEnabled: boolean
   aiInsightsMode: string
   hasCustomApiKey: boolean
+  hasAgentToken: boolean
   monthlyEventQuota: number
   currentMonthEvents: number
 }
@@ -141,6 +148,8 @@ export interface Feature {
   decisionNote: string | null
   decidedAt: string | null
   checkAgainAt: string | null
+  removedAt: string | null
+  removalUrl: string | null
 }
 
 export interface CandidatesData {
