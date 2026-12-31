@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "featurepulse"
 include(":sdk")
 include(":demo-app")
+include(":sdk-compose")

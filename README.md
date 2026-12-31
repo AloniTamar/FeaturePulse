@@ -118,7 +118,28 @@ To leave something out, call `FeaturePulse.ignore(R.id.some_view)` or `FeaturePu
 
 When a user opts out, call `FeaturePulse.disable()`. It deletes unsent data and stays off after restarts, until you call `FeaturePulse.enable()`.
 
-**What is tracked:** views in activities, fragments, dialogs and bottom sheets, and items of popup menus. Custom `PopupWindow` content and Jetpack Compose are not tracked yet. Views without a resource ID are marked as unstable in the portal, because a layout change can make them look like a new feature.
+**What is tracked:** views in activities, fragments, dialogs and bottom sheets, and items of popup menus. Jetpack Compose needs one more dependency, described below. Custom `PopupWindow` content and Compose popups such as `DropdownMenu` are not tracked yet. Views without a resource ID are marked as unstable in the portal, because a layout change can make them look like a new feature.
+
+### Jetpack Compose
+
+Add the Compose module next to the SDK. Apps without Compose don't need it. It is newer than `sdk-v1.0.0`, so until the next SDK release it is only available by building this repository.
+```kotlin
+implementation("com.github.AloniTamar.FeaturePulse:featurepulse-sdk-compose:<version>")
+```
+
+There is nothing to call: clickable composables are found on their own. Two modifiers make the results better:
+```kotlin
+Column(Modifier.featurePulseScreen("Checkout")) {          // names the screen
+    Button(onClick = ::pay, Modifier.testTag("btn_pay")) { // gives the button a permanent identity
+        Text("Pay")
+    }
+}
+```
+
+- **Tag what you care about.** An element with a `testTag` keeps its identity across launches, layout changes and R8 builds. Without a tag it is identified by its position, marked as unstable, and can look like a new feature after a layout change or in a minified build.
+- **Name your screens.** Without `featurePulseScreen`, elements belong to their fragment or activity, so a single-activity app shows up as one screen.
+- **Tags in lists.** Inside lazy lists, numbers in a tag are replaced with `*`, so `day_1` and `day_2` count as one feature. Don't put personal data in tags: tags are sent to the server, on-screen text is not.
+- `Modifier.featurePulseIgnore()` leaves out an element and everything inside it.
 
 > **ProGuard / R8:** Add these rules to `proguard-rules.pro`:
 > ```proguard

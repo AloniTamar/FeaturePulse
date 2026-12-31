@@ -23,5 +23,6 @@
         <activity android:name=".ProjectActivity"    android:label="@string/title_projects"
             android:theme="@style/Theme.TaskFlow.Toolbar" />
         <activity android:name=".SettingsActivity"   android:label="@string/title_settings" />
+        <activity android:name=".StatsActivity"      android:label="@string/title_stats" />
     </application>
 </manifest>

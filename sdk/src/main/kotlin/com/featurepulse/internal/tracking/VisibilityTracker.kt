@@ -21,7 +21,7 @@ internal class VisibilityTracker(
 
     /** Rows of a list share a feature id, so a list of 20 rows is one impression, not 20. */
     fun trackElements(elements: List<Pair<View, DiscoveredElement>>) {
-        elements.forEach { (view, element) -> track(view, element) }
+        elements.forEach { (view, element) -> track(element) { isViewSufficientlyVisible(view) } }
     }
 
     fun onScreenChanged() {
@@ -48,12 +48,12 @@ internal class VisibilityTracker(
         return visible.toFloat() / total.toFloat() >= minVisibleRatio
     }
 
-    private fun track(view: View, element: DiscoveredElement) {
+    fun track(element: DiscoveredElement, isVisible: () -> Boolean) {
         val key = Key(element.screenName, element.featureId)
-        if (key in impressed || key in pending || !isViewSufficientlyVisible(view)) return
+        if (key in impressed || key in pending || !isVisible()) return
         val runnable = Runnable {
             pending.remove(key)
-            if (key !in impressed && isViewSufficientlyVisible(view)) {
+            if (key !in impressed && isVisible()) {
                 impressed.add(key)
                 onImpression(element)
             }

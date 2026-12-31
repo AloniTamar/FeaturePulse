@@ -4,10 +4,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.Window
 import com.featurepulse.internal.PulseLog
 import com.featurepulse.internal.discovery.DiscoveryQueue
 import com.featurepulse.internal.discovery.ViewTreeScanner
 import com.featurepulse.internal.tracking.EventRecorder
+import com.featurepulse.internal.tracking.TouchInterceptor
 import com.featurepulse.internal.tracking.VisibilityTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,15 @@ internal class WatchContext(
     val minImpressionMs: Long,
     val scope: CoroutineScope,
     val isActive: () -> Boolean
-)
+) {
+    fun touchInterceptor(original: Window.Callback, root: View) = TouchInterceptor(
+        original, root,
+        onTapInside = { host, x, y ->
+            scanner.hostedElementAt(host, x, y)?.let { eventRecorder.recordTap(it) } != null
+        },
+        onTap = { eventRecorder.recordTap(it) }
+    )
+}
 
 /**
  * Follows one window from the moment it opens until it closes. Rescans after scrolling and layout
@@ -32,7 +42,7 @@ internal class RootWatcher(
     val root: View,
     private val screenName: String,
     private val context: WatchContext
-) : ViewTreeObserver.OnScrollChangedListener, ViewTreeObserver.OnGlobalLayoutListener {
+) : ViewTreeObserver.OnScrollChangedListener, ViewTreeObserver.OnGlobalLayoutListener, ViewTreeObserver.OnPreDrawListener {
 
     private companion object { const val RESCAN_DELAY_MS = 500L }
 
@@ -43,6 +53,7 @@ internal class RootWatcher(
     private val handler = Handler(Looper.getMainLooper())
     private var stopped = false
     private var scanQueued = false
+    private var watchesDrawing = false
     private val scanRunnable = Runnable {
         scanQueued = false
         scan()
@@ -62,6 +73,7 @@ internal class RootWatcher(
         if (observer.isAlive) {
             observer.removeOnScrollChangedListener(this)
             observer.removeOnGlobalLayoutListener(this)
+            observer.removeOnPreDrawListener(this)
         }
     }
 
@@ -69,6 +81,7 @@ internal class RootWatcher(
 
     override fun onScrollChanged() = requestScan()
     override fun onGlobalLayout()  = requestScan()
+    override fun onPreDraw(): Boolean { requestScan(); return true }
 
     fun requestScan() {
         if (stopped || scanQueued) return
@@ -81,16 +94,31 @@ internal class RootWatcher(
         // Scan view tree off main thread
         context.scope.launch(Dispatchers.Default) {
             try {
-                val elements = context.scanner.scan(root, screenName)
+                val hosts = mutableListOf<View>()
+                val elements = context.scanner.scan(root, screenName, hosts = hosts)
                 if (!context.isActive()) return@launch
                 context.discoveries.add(elements.map { it.second })
                 PulseLog.d { "Scanning $screenName, found ${elements.size} interactive elements" }
                 withContext(Dispatchers.Main) {
-                    if (!stopped) visibility.trackElements(elements)
+                    if (stopped) return@withContext
+                    visibility.trackElements(elements)
+                    if (hosts.isNotEmpty()) scanHosts(hosts)
                 }
             } catch (_: Exception) {
                 // View tree read on background thread can rarely race with layout; skip this scan
             }
         }
+    }
+
+    private fun scanHosts(hosts: List<View>) {
+        if (!watchesDrawing) {
+            // Compose scrolls and changes screens without a view layout, but never without drawing
+            watchesDrawing = true
+            root.viewTreeObserver.addOnPreDrawListener(this)
+        }
+        val elements = hosts.flatMap(context.scanner::scanHost)
+        context.discoveries.add(elements.map { it.second })
+        elements.forEach { (hosted, element) -> visibility.track(element, hosted.isVisible) }
+        PulseLog.d { "Scanning $screenName, found ${elements.size} Compose elements" }
     }
 }

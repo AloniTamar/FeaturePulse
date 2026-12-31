@@ -29,11 +29,7 @@ internal class ActivityTracker(
         // Wrap Window.Callback only once
         val cb = activity.window.callback
         if (cb !is TouchInterceptor) {
-            activity.window.callback = TouchInterceptor(
-                original = cb,
-                rootView = root,
-                onTap    = { view -> context.eventRecorder.recordTap(view) }
-            )
+            activity.window.callback = context.touchInterceptor(cb, root)
         }
 
         watched?.stop()
