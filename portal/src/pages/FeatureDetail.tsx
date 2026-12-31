@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import DecisionButtons from '../components/DecisionButtons'
 import StateBadge from '../components/StateBadge'
 import TimelineChart from '../components/TimelineChart'
 import type { Feature, TimelineRow } from '../api/client'
@@ -22,7 +23,7 @@ export default function FeatureDetail() {
   async function toggleIgnore() {
     if (!feature) return
     const updated = await api.ignoreFeature(feature.id, !feature.isIgnored)
-    setFeature(updated)
+    setFeature({ ...feature, isIgnored: updated.isIgnored })
   }
 
   if (error)    return <p className="text-red-600 p-8">{error}</p>
@@ -32,7 +33,6 @@ export default function FeatureDetail() {
     {
       label: 'Last Interaction',
       value: feature.daysSinceLastUse !== null ? `${feature.daysSinceLastUse}d ago` : 'Never',
-      danger: feature.state === 'DEAD',
     },
     { label: 'First Seen',   value: new Date(feature.firstSeen).toLocaleDateString() },
     { label: 'Element Type', value: feature.elementType },
@@ -73,10 +73,21 @@ export default function FeatureDetail() {
         </div>
       </div>
 
+      {/* Why, and what the team decided */}
+      <div className="bg-white rounded-card border border-slate-200 p-6 mb-5">
+        <p className="text-slate-800" style={{ fontSize: 14.5, lineHeight: 1.55 }}>{feature.summary}</p>
+        {feature.warnings.map(w => (
+          <p key={w} className="text-orange-700 mt-1.5" style={{ fontSize: 13 }}>Check first: {w}</p>
+        ))}
+        <div className="mt-4 pt-4 border-t border-slate-100">
+          <DecisionButtons feature={feature} onChange={updated => setFeature({ ...feature, ...updated })} />
+        </div>
+      </div>
+
       {/* Timeline chart */}
       <div className="bg-white rounded-card border border-slate-200 p-6 mb-5">
         <h2 className="text-slate-900 font-bold mb-4" style={{ fontSize: 14 }}>
-          Interaction Rate — Last 30 Days
+          People per day, last 30 days
         </h2>
         {timeline.length > 0 ? (
           <TimelineChart data={timeline} />
@@ -87,7 +98,7 @@ export default function FeatureDetail() {
 
       {/* Metadata */}
       <div className="bg-white rounded-card border border-slate-200 overflow-hidden">
-        {meta.map(({ label, value, danger }) => (
+        {meta.map(({ label, value }) => (
           <div
             key={label}
             className="flex justify-between items-center border-b border-slate-50 last:border-none"
@@ -96,7 +107,7 @@ export default function FeatureDetail() {
             <span className="text-slate-500" style={{ fontSize: 14 }}>{label}</span>
             <span
               className="font-semibold"
-              style={{ fontSize: 14, color: danger ? '#DC2626' : '#334155' }}
+              style={{ fontSize: 14, color: '#334155' }}
             >
               {value}
             </span>

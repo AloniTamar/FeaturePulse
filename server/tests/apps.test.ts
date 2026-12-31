@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { app } from '../src/index'
+import { app } from './testServer'
 import { prisma } from '../src/db/client'
 import jwt from 'jsonwebtoken'
 
@@ -148,20 +148,20 @@ describe('PATCH /apps/:appId — settings fields', () => {
     appId = a.id
   })
 
-  it('updates deadThresholdDays', async () => {
+  it('updates windowDays', async () => {
     const res = await request(app)
       .patch(`/api/v1/apps/${appId}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ deadThresholdDays: 60 })
+      .send({ windowDays: 60 })
     expect(res.status).toBe(200)
-    expect(res.body.deadThresholdDays).toBe(60)
+    expect(res.body.windowDays).toBe(60)
   })
 
   it('rejects out-of-range value', async () => {
     const res = await request(app)
       .patch(`/api/v1/apps/${appId}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ deadThresholdDays: 0 })
+      .send({ windowDays: 0 })
     expect(res.status).toBe(400)
   })
 })

@@ -4,6 +4,7 @@ package com.featurepulse
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import com.featurepulse.internal.PulseLog
 import com.featurepulse.internal.buffer.BufferPersistence
@@ -38,6 +39,8 @@ object FeaturePulse {
     private lateinit var persistence: BufferPersistence
     private lateinit var apiClient: ApiClient
     private lateinit var discoveries: DiscoveryQueue
+    /** A debug build that only reports which elements exist. */
+    private var registerOnly = false
     private var windowTracker: WindowTracker? = null
 
     @Volatile private var initialized = false
@@ -85,7 +88,9 @@ object FeaturePulse {
         }
         persistence  = BufferPersistence(application)
         apiClient    = ApiClient(config, deviceId)
-        discoveries  = DiscoveryQueue(application, "${config.serverUrl} ${config.appId}")
+        registerOnly = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && !config.countDebugEvents
+        // Kept apart, so that a release build reports again what a debug build already did
+        discoveries  = DiscoveryQueue(application, "${config.serverUrl} ${config.appId}${if (registerOnly) " debug" else ""}")
 
         // Restore events buffered before last kill
         buffer.restore(persistence.load())
@@ -96,7 +101,7 @@ object FeaturePulse {
         val watchContext = WatchContext(
             scanner         = ViewTreeScanner(screens, rules),
             discoveries     = discoveries,
-            eventRecorder   = EventRecorder(buffer, SessionManager(), deviceId, screens, rules, discoveries, ::isTracking),
+            eventRecorder   = EventRecorder(buffer, SessionManager(), deviceId, screens, rules, discoveries, !registerOnly, ::isTracking),
             minImpressionMs = config.minImpressionDurationMs,
             scope           = scope,
             isActive        = ::isTracking
@@ -166,7 +171,7 @@ object FeaturePulse {
         // Features first: the server can only attach events to a feature it knows about
         try {
             discoveries.pending().chunked(DISCOVER_CHUNK).forEach { chunk ->
-                apiClient.registerFeatures(chunk)
+                apiClient.registerFeatures(chunk, registerOnly)
                 if (optedOut == true) return true
                 discoveries.markSent(chunk)
                 PulseLog.d { "Registered ${chunk.size} features" }

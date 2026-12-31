@@ -30,6 +30,7 @@ class FeaturePulseInitProvider : ContentProvider() {
             PulseConfig.Builder()
                 .setApiKey(apiKey)
                 .setAppId(appId)
+                .setCountDebugEvents(appInfo.metaData?.getBoolean("com.featurepulse.sdk.COUNT_DEBUG_EVENTS") ?: false)
                 .build()
         )
         return true

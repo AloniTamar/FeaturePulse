@@ -1,6 +1,6 @@
 # FeaturePulse Privacy Policy
 
-Last updated: 2026-06-19
+Last updated: 2026-12-31
 
 ## What data we collect
 
@@ -24,7 +24,7 @@ The FeaturePulse web portal collects: email address and password hash (bcrypt) f
 
 ## How data is used
 
-Raw interaction events are used solely to compute aggregated UI health metrics (interaction rate, feature state). Raw events are automatically deleted after the configured retention period (default: 7 days). Aggregated statistics are retained until the app developer deletes their account.
+Interaction events are used solely to count how many people see and use each feature. Raw events are automatically deleted after the configured retention period (default: 7 days). For each random device ID we also keep the last time it was active and the last time it saw and used each feature. These are deleted after twice the period the app looks back (default: 60 days, at most 360). Aggregated statistics, which contain no device IDs, are retained until the app developer deletes their account.
 
 ## Who we share data with
 

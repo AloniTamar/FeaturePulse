@@ -17,7 +17,8 @@ Location, contacts, personal info (name, email, address), financial info, health
 ## Data retention
 
 - Raw interaction events: deleted after the retention period set by the app developer (default 7 days, minimum 1 day)
-- Aggregated statistics: retained until the app developer deletes their FeaturePulse account
+- Per random device ID, the last time it was active and last saw and used each feature: deleted after twice the look-back period set by the app developer (default 60 days, maximum 360)
+- Aggregated statistics, without device IDs: retained until the app developer deletes their FeaturePulse account
 
 ## User consent responsibilities
 

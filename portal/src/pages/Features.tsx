@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import FeatureTable from '../components/FeatureTable'
+import CronButton from '../components/CronButton'
 import FilterPills from '../components/FilterPills'
 import { useTopbar } from '../components/TopbarContext'
 import { useApp } from '../context/AppContext'
@@ -58,20 +59,7 @@ export default function Features() {
   useEffect(() => {
     setActions(
       <div className="flex items-center gap-2">
-        <button
-          onClick={runCron}
-          disabled={cronState === 'loading'}
-          className={`border font-semibold rounded-lg transition-colors ${
-            cronState === 'ok'
-              ? 'border-green-300 bg-green-50 text-green-600'
-              : cronState === 'error'
-              ? 'border-red-300 bg-red-50 text-red-600'
-              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-          }`}
-          style={{ padding: '6px 13px', fontSize: 12.5 }}
-        >
-          {cronState === 'loading' ? 'Running…' : cronState === 'ok' ? '✓ Done' : cronState === 'error' ? 'Error' : 'Run Cron Now'}
-        </button>
+        <CronButton state={cronState} onClick={runCron} />
         <button
           onClick={async () => {
             const token = localStorage.getItem('fp_token')

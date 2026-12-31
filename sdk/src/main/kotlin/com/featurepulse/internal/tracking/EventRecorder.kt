@@ -21,6 +21,8 @@ internal class EventRecorder(
     private val screens: ScreenRegistry,
     private val rules: IgnoreRules,
     private val discoveries: DiscoveryQueue,
+    /** False in debug builds: a developer trying a feature is not a user of it. */
+    private val countUse: Boolean,
     private val isActive: () -> Boolean
 ) {
     fun recordTap(view: View) {
@@ -37,6 +39,11 @@ internal class EventRecorder(
         if (!isActive()) return
         // A view can be used before a scan has seen it; make sure the server learns about it too
         discoveries.add(listOf(element))
+        val name = "${element.resourceName ?: element.viewClass} (${element.screenName})"
+        if (!countUse) {
+            PulseLog.d { "Saw $type on $name, not counted in a debug build" }
+            return
+        }
         buffer.add(
             RawEvent(
                 eventId   = UUID.randomUUID().toString(),
@@ -47,8 +54,6 @@ internal class EventRecorder(
                 deviceId  = deviceId
             )
         )
-        PulseLog.d {
-            "Recorded $type on ${element.resourceName ?: element.viewClass} (${element.screenName}), ${buffer.size()} buffered"
-        }
+        PulseLog.d { "Recorded $type on $name, ${buffer.size()} buffered" }
     }
 }

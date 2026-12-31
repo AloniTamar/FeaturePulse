@@ -15,8 +15,7 @@ import pinoHttp from 'pino-http'
 import { logger } from './lib/logger'
 import { eventsRouter } from './routes/events'
 import { featuresRouter } from './routes/features'
-import { dashboardRouter } from './routes/dashboard'
-import { analyticsRouter } from './routes/analytics'
+import { candidatesRouter } from './routes/candidates'
 import { insightsRouter } from './routes/insights'
 import { appsRouter } from './routes/apps'
 import { authRouter } from './routes/auth'
@@ -72,8 +71,7 @@ app.use('/api/v1/auth',     authRouter)
 app.use('/api/v1/apps',     appsRouter)
 app.use('/api/v1/events',   eventsRouter)
 app.use('/api/v1/features', featuresRouter)
-app.use('/api/v1',          dashboardRouter)
-app.use('/api/v1',          analyticsRouter)
+app.use('/api/v1',          candidatesRouter)
 app.use('/api/v1',          insightsRouter)
 
 if (process.env.NODE_ENV !== 'test') {

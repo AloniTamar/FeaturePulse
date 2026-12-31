@@ -1,90 +1,101 @@
-// server/tests/classification.test.ts
-import { determineState, calculateDecayRate, daysSinceLastActivity } from '../src/services/classification'
+import { determineReason, confidenceOf, explain, type Evidence } from '../src/services/classification'
 
-describe('determineState', () => {
-  test('DEAD when 30+ days no interactions', () => {
-    expect(determineState(0, [], 30)).toBe('DEAD')
-    expect(determineState(0, [], 60)).toBe('DEAD')
+const thresholds = { minUsers: 100, reachPct: 1, usePct: 1 }
+const base: Evidence = { windowDays: 30, observedDays: 30, activeUsers: 1000, viewers: 500, users: 0, stoppedUsers: 0 }
+const reason = (e: Partial<Evidence>, essential = false) => determineReason({ ...base, ...e }, thresholds, essential)
+
+describe('determineReason', () => {
+  test('many people saw it and nobody used it: seen_ignored', () => {
+    expect(reason({})).toBe('seen_ignored')
   })
 
-  test('not DEAD at 29 days', () => {
-    expect(determineState(0.01, [{ week: 1, rate: 0.01 }], 29)).not.toBe('DEAD')
+  test('fewer than 1% of the people who saw it used it: still seen_ignored', () => {
+    expect(reason({ users: 4 })).toBe('seen_ignored')
+    expect(reason({ users: 5 })).toBe('in_use')
   })
 
-  test('DORMANT when rate < 1% for 2+ weeks', () => {
-    const rates = [{ week: 1, rate: 0.005 }, { week: 2, rate: 0.004 }]
-    expect(determineState(0.004, rates, 5)).toBe('DORMANT')
+  test('almost nobody got to it: not_reached', () => {
+    expect(reason({ viewers: 9 })).toBe('not_reached')
+    expect(reason({ viewers: 0 })).toBe('not_reached')
   })
 
-  test('rate exactly 0.01 is NOT DORMANT (strict less-than boundary)', () => {
-    const rates = [{ week: 1, rate: 0.01 }, { week: 2, rate: 0.01 }]
-    expect(determineState(0.01, rates, 5)).not.toBe('DORMANT')
+  test('most of its users stopped while staying in the app: abandoned', () => {
+    expect(reason({ viewers: 500, users: 5, stoppedUsers: 60 })).toBe('abandoned')
+    expect(reason({ viewers: 0, users: 0, stoppedUsers: 60 })).toBe('abandoned')
   })
 
-  test('DECLINING when rate drops >20% WoW', () => {
-    const rates = [{ week: 1, rate: 0.10 }, { week: 2, rate: 0.07 }]
-    // (0.10 - 0.07) / 0.10 = 0.30 > 0.20
-    expect(determineState(0.07, rates, 5)).toBe('DECLINING')
+  test('a feature people try once is not abandoned while new people keep using it', () => {
+    expect(reason({ viewers: 200, users: 150, stoppedUsers: 700 })).toBe('in_use')
   })
 
-  test('THRIVING when rate is healthy and stable', () => {
-    const rates = [{ week: 1, rate: 0.10 }, { week: 2, rate: 0.11 }]
-    expect(determineState(0.11, rates, 1)).toBe('THRIVING')
+  test('a handful of people who stopped is not enough to call it abandoned', () => {
+    expect(reason({ viewers: 500, users: 0, stoppedUsers: 9 })).toBe('seen_ignored')
   })
 
-  test('daysSinceLastInteraction null does not trigger DEAD', () => {
-    expect(determineState(0, [], null)).toBe('THRIVING')
+  test('not_enough_data until the full window has passed', () => {
+    expect(reason({ observedDays: 29 })).toBe('not_enough_data')
   })
 
-  test('DORMANT takes priority over DECLINING when rate is extremely low', () => {
-    const rates = [{ week: 1, rate: 0.002 }, { week: 2, rate: 0.001 }]
-    expect(determineState(0.001, rates, 20)).toBe('DORMANT')
+  test('not_enough_data when too few people use the app', () => {
+    expect(reason({ activeUsers: 99, viewers: 99 })).toBe('not_enough_data')
   })
 
-  test('DEAD threshold is configurable — 10 days with custom threshold', () => {
-    expect(determineState(0, [], 10, { deadDays: 10, dormantWeeks: 2 })).toBe('DEAD')
-    expect(determineState(0, [], 9,  { deadDays: 10, dormantWeeks: 2 })).not.toBe('DEAD')
+  test('not_enough_data when it was reached, but by too few people to say it is ignored', () => {
+    expect(reason({ viewers: 99, users: 0 })).toBe('not_enough_data')
   })
 
-  test('DORMANT threshold is configurable — 1 week with custom threshold', () => {
-    const rates = [{ week: 1, rate: 0.005 }]
-    expect(determineState(0.005, rates, 5, { deadDays: 30, dormantWeeks: 1 })).toBe('DORMANT')
-  })
-})
-
-describe('daysSinceLastActivity', () => {
-  test('uses lastInteraction when present', () => {
-    const now = new Date('2026-07-06T00:00:00Z')
-    const lastInteraction = new Date('2026-07-01T00:00:00Z') // 5 days before now
-    const firstSeen = new Date('2026-01-01T00:00:00Z')
-    expect(daysSinceLastActivity(lastInteraction, firstSeen, now)).toBe(5)
+  test('a few viewers who do use it are enough to say it is in use', () => {
+    expect(reason({ viewers: 20, users: 10 })).toBe('in_use')
   })
 
-  test('falls back to firstSeen when never interacted with', () => {
-    const now = new Date('2026-07-06T00:00:00Z')
-    const firstSeen = new Date('2026-06-01T00:00:00Z') // 35 days before now
-    expect(daysSinceLastActivity(null, firstSeen, now)).toBe(35)
-  })
-
-  test('a feature never interacted with, first seen 35 days ago, classifies as DEAD', () => {
-    const now = new Date('2026-07-06T00:00:00Z')
-    const firstSeen = new Date('2026-06-01T00:00:00Z')
-    const days = daysSinceLastActivity(null, firstSeen, now)
-    expect(determineState(0, [], days)).toBe('DEAD')
+  test('the team decides what is essential, whatever the numbers say', () => {
+    expect(reason({}, true)).toBe('essential')
+    expect(reason({ observedDays: 0 }, true)).toBe('essential')
   })
 })
 
-describe('calculateDecayRate', () => {
-  test('returns 0 with < 2 data points', () => {
-    expect(calculateDecayRate([])).toBe(0)
-    expect(calculateDecayRate([0.1])).toBe(0)
+describe('confidenceOf', () => {
+  const now = new Date('2026-07-01T00:00:00Z')
+  const facts = { stableId: true, liveSince: new Date('2026-01-01'), lastRegistered: now }
+
+  test('is high only when ten times the required people back it', () => {
+    expect(confidenceOf('seen_ignored', { ...base, viewers: 1000 }, thresholds, facts, now)).toBe('high')
+    expect(confidenceOf('seen_ignored', { ...base, viewers: 999 }, thresholds, facts, now)).toBe('medium')
+    expect(confidenceOf('not_reached', { ...base, activeUsers: 1000 }, thresholds, facts, now)).toBe('high')
+    expect(confidenceOf('not_reached', { ...base, activeUsers: 999 }, thresholds, facts, now)).toBe('medium')
   })
 
-  test('correct decay: 0.10 → 0.07 = 30%', () => {
-    expect(calculateDecayRate([0.1, 0.07])).toBeCloseTo(0.3)
+  test('is low when the numbers may be about something else', () => {
+    const e = { ...base, viewers: 5000, activeUsers: 5000 }
+    expect(confidenceOf('seen_ignored', e, thresholds, { ...facts, stableId: false }, now)).toBe('low')
+    expect(confidenceOf('not_reached', e, thresholds, { ...facts, liveSince: null }, now)).toBe('low')
+    expect(confidenceOf('not_reached', e, thresholds, { ...facts, lastRegistered: new Date('2026-05-01') }, now)).toBe('low')
+  })
+})
+
+describe('explain', () => {
+  const now = new Date('2026-07-01T00:00:00Z')
+  const facts = { stableId: true, liveSince: new Date('2026-01-01'), lastRegistered: now }
+
+  test('says why in people and days', () => {
+    expect(explain('seen_ignored', { ...base, viewers: 1240, users: 3 }, thresholds, facts, now).summary)
+      .toBe('1,240 people saw it in the last 30 days and 3 used it.')
+    expect(explain('not_reached', { ...base, viewers: 1 }, thresholds, facts, now).summary)
+      .toBe('1 of 1,000 active people saw it in the last 30 days.')
+    expect(explain('abandoned', { ...base, users: 2, stoppedUsers: 60 }, thresholds, facts, now).summary)
+      .toBe('60 people who still use the app used it before, but not in the last 30 days. 2 used it in that time.')
   })
 
-  test('returns 0 when prev rate is 0', () => {
-    expect(calculateDecayRate([0, 0.05])).toBe(0)
+  test('says what is missing when there is not enough data', () => {
+    expect(explain('not_enough_data', { ...base, observedDays: 12 }, thresholds, facts, now).summary).toBe('Watched for 12 of 30 days.')
+    expect(explain('not_enough_data', { ...base, activeUsers: 40 }, thresholds, facts, now).summary)
+      .toBe('40 people used the app in the last 30 days. At least 100 are needed.')
+    expect(explain('not_enough_data', { ...base, viewers: 40 }, thresholds, facts, now).summary)
+      .toBe('40 people saw it in the last 30 days. At least 100 are needed to say it is ignored.')
+  })
+
+  test('lists what to check first', () => {
+    expect(explain('not_reached', base, thresholds, { stableId: false, liveSince: null, lastRegistered: now }, now).warnings).toHaveLength(2)
+    expect(explain('not_reached', base, thresholds, { ...facts, lastRegistered: new Date('2026-05-01') }, now).warnings).toHaveLength(1)
   })
 })

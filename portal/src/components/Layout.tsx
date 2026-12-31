@@ -21,13 +21,6 @@ const GridIcon: FC<{ className?: string }> = ({ className }) => (
     <rect x="8.5" y="8.5" width="5.5" height="5.5" rx="1" />
   </svg>
 )
-const ChartIcon: FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4">
-    <rect x="1" y="8" width="3" height="6" rx="0.5" />
-    <rect x="6" y="5" width="3" height="9" rx="0.5" />
-    <rect x="11" y="2" width="3" height="12" rx="0.5" />
-  </svg>
-)
 const CogIcon: FC<{ className?: string }> = ({ className }) => (
   <svg className={className} viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.4">
     <circle cx="7.5" cy="7.5" r="2" />
@@ -85,10 +78,9 @@ const PAGE_LABELS: Record<string, string> = {
   '/': 'Documentation',
   '/apps': 'Apps',
   '/account': 'Account',
-  'dashboard': 'Dashboard',
+  'candidates': 'What can be removed',
   'features':  'Features',
   'transitions': 'Transitions',
-  'analytics': 'Analytics',
   'settings':  'Settings',
 }
 
@@ -150,7 +142,7 @@ function AppSwitcher({ onNavigate }: { onNavigate?: () => void }) {
     setShowModal(false)
     reloadApps()
     onNavigate?.()
-    nav(`/apps/${app.id}/dashboard`)
+    nav(`/apps/${app.id}/candidates`)
   }
 
   return (
@@ -182,7 +174,7 @@ function AppSwitcher({ onNavigate }: { onNavigate?: () => void }) {
               {apps.map(app => (
                 <button
                   key={app.id}
-                  onClick={() => { setOpen(false); onNavigate?.(); nav(`/apps/${app.id}/dashboard`) }}
+                  onClick={() => { setOpen(false); onNavigate?.(); nav(`/apps/${app.id}/candidates`) }}
                   className={`w-full text-left px-3 py-2.5 hover:bg-slate-50 transition-colors flex items-center gap-2 ${
                     app.id === appId ? 'bg-indigo-50' : ''
                   }`}
@@ -237,8 +229,8 @@ function Topbar({ lastSynced, onOpenDrawer }: { lastSynced: Date | null; onOpenD
   const lastSegment = segments[segments.length - 1]
   const pageLabel = PAGE_LABELS[location.pathname] ?? PAGE_LABELS[lastSegment] ?? 'Detail'
 
-  const ANALYTICS_PAGES = new Set(['dashboard', 'features', 'transitions', 'analytics'])
-  const showSynced = lastSynced && segments.length === 3 && ANALYTICS_PAGES.has(segments[2])
+  const DATA_PAGES = new Set(['candidates', 'features', 'transitions'])
+  const showSynced = lastSynced && segments.length === 3 && DATA_PAGES.has(segments[2])
 
   // suppress unused warning — appId drives activeApp via AppContext
   void appId
@@ -279,7 +271,7 @@ function Topbar({ lastSynced, onOpenDrawer }: { lastSynced: Date | null; onOpenD
   )
 }
 
-function SidebarContent({ deadCount, onNavigate }: { deadCount: number; onNavigate?: () => void }) {
+function SidebarContent({ candidateCount, onNavigate }: { candidateCount: number; onNavigate?: () => void }) {
   const nav = useNavigate()
   const { appId } = useParams<{ appId?: string }>()
   const email    = localStorage.getItem('fp_email') ?? ''
@@ -305,12 +297,11 @@ function SidebarContent({ deadCount, onNavigate }: { deadCount: number; onNaviga
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto px-2.5 py-3">
         <p className="uppercase text-slate-400 font-bold px-2 mb-1" style={{ fontSize: 10, letterSpacing: '0.09em', marginTop: 4 }}>
-          Analytics
+          Features
         </p>
-        <NavItem to={hasApp ? `/apps/${effectiveAppId}/dashboard` : '#'} label="Dashboard" Icon={HomeIcon} disabled={!hasApp} onClick={onNavigate} />
-        <NavItem to={hasApp ? `/apps/${effectiveAppId}/features` : '#'}  label="Features"  Icon={GridIcon}  badgeCount={hasApp ? deadCount : 0} badgeColor="red" disabled={!hasApp} onClick={onNavigate} />
+        <NavItem to={hasApp ? `/apps/${effectiveAppId}/candidates` : '#'} label="Removal" Icon={HomeIcon} badgeCount={hasApp ? candidateCount : 0} disabled={!hasApp} onClick={onNavigate} />
+        <NavItem to={hasApp ? `/apps/${effectiveAppId}/features` : '#'}  label="Features"  Icon={GridIcon} disabled={!hasApp} onClick={onNavigate} />
         <NavItem to={hasApp ? `/apps/${effectiveAppId}/transitions` : '#'} label="Transitions" Icon={ClockIcon} disabled={!hasApp} onClick={onNavigate} />
-        <NavItem to={hasApp ? `/apps/${effectiveAppId}/analytics` : '#'} label="Analytics" Icon={ChartIcon} disabled={!hasApp} onClick={onNavigate} />
 
         <div className="my-1" style={{ height: 1, background: '#F1F5F9', margin: '4px 0' }} />
 
@@ -356,33 +347,32 @@ function SidebarContent({ deadCount, onNavigate }: { deadCount: number; onNaviga
   )
 }
 
-function Sidebar({ deadCount }: { deadCount: number }) {
+function Sidebar({ candidateCount }: { candidateCount: number }) {
   return (
     <aside
       className="hidden lg:flex flex-col bg-white flex-shrink-0"
       style={{ width: 252, height: '100vh', borderRight: '1px solid #E2E8F0' }}
     >
-      <SidebarContent deadCount={deadCount} />
+      <SidebarContent candidateCount={candidateCount} />
     </aside>
   )
 }
 
-const RAIL_ITEMS = (effectiveAppId: string | null, deadCount: number) => [
-  { to: effectiveAppId ? `/apps/${effectiveAppId}/dashboard` : '#', label: 'Dashboard', Icon: HomeIcon, disabled: !effectiveAppId },
-  { to: effectiveAppId ? `/apps/${effectiveAppId}/features` : '#', label: 'Features', Icon: GridIcon, disabled: !effectiveAppId, badgeCount: effectiveAppId ? deadCount : 0 },
+const RAIL_ITEMS = (effectiveAppId: string | null, candidateCount: number) => [
+  { to: effectiveAppId ? `/apps/${effectiveAppId}/candidates` : '#', label: 'Removal', Icon: HomeIcon, disabled: !effectiveAppId, badgeCount: effectiveAppId ? candidateCount : 0 },
+  { to: effectiveAppId ? `/apps/${effectiveAppId}/features` : '#', label: 'Features', Icon: GridIcon, disabled: !effectiveAppId },
   { to: effectiveAppId ? `/apps/${effectiveAppId}/transitions` : '#', label: 'Transitions', Icon: ClockIcon, disabled: !effectiveAppId },
-  { to: effectiveAppId ? `/apps/${effectiveAppId}/analytics` : '#', label: 'Analytics', Icon: ChartIcon, disabled: !effectiveAppId },
   { to: effectiveAppId ? `/apps/${effectiveAppId}/settings` : '#', label: 'Settings', Icon: CogIcon, disabled: !effectiveAppId },
   { to: '/apps', label: 'Apps', Icon: AppsIcon, end: true, disabled: false },
   { to: '/account', label: 'Account', Icon: PersonIcon, disabled: false },
   { to: '/', label: 'Documentation', Icon: DocIcon, end: true, disabled: false },
 ]
 
-function IconRailSidebar({ deadCount }: { deadCount: number }) {
+function IconRailSidebar({ candidateCount }: { candidateCount: number }) {
   const nav = useNavigate()
   const { appId } = useParams<{ appId?: string }>()
   const effectiveAppId = appId ?? localStorage.getItem('fp_last_app_id') ?? null
-  const items = RAIL_ITEMS(effectiveAppId, deadCount)
+  const items = RAIL_ITEMS(effectiveAppId, candidateCount)
 
   return (
     <aside
@@ -444,7 +434,7 @@ function IconRailSidebar({ deadCount }: { deadCount: number }) {
 function LayoutInner() {
   const { appId } = useParams<{ appId?: string }>()
   const location = useLocation()
-  const [deadCount,   setDeadCount]  = useState(0)
+  const [candidateCount, setCandidateCount]  = useState(0)
   const [lastSynced,  setLastSynced] = useState<Date | null>(null)
   const [drawerOpen,  setDrawerOpen] = useState(false)
 
@@ -452,20 +442,20 @@ function LayoutInner() {
 
   useEffect(() => {
     if (!appId) return
-    api.getDashboard(appId)
+    api.getCandidates(appId)
       .then((d) => {
-        setDeadCount(d.counts['DEAD'] ?? 0)
+        setCandidateCount(d.candidates.length)
         setLastSynced(new Date())
       })
       .catch(() => {})
-  }, [appId])
+  }, [appId, location.pathname])
 
   return (
     <div className="flex font-sans" style={{ height: '100vh', overflow: 'hidden', background: '#F8FAFC' }}>
-      <Sidebar deadCount={deadCount} />
-      <IconRailSidebar deadCount={deadCount} />
+      <Sidebar candidateCount={candidateCount} />
+      <IconRailSidebar candidateCount={candidateCount} />
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
-        <SidebarContent deadCount={deadCount} onNavigate={() => setDrawerOpen(false)} />
+        <SidebarContent candidateCount={candidateCount} onNavigate={() => setDrawerOpen(false)} />
       </Drawer>
       <div className="flex flex-col flex-1 overflow-hidden min-w-0">
         <Topbar lastSynced={lastSynced} onOpenDrawer={() => setDrawerOpen(true)} />

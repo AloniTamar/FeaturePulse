@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { prisma } from '../db/client'
 import { jwtAuth, type AuthRequest } from '../middleware/auth'
+import { classifyAllFeatures, describeFeature, type Evidence } from '../services/classification'
 import crypto from 'crypto'
 import { z } from 'zod'
 
@@ -49,8 +50,10 @@ appsRouter.get('/', jwtAuth, async (req: AuthRequest, res) => {
       apiKey: a.apiKey,
       createdAt: a.createdAt,
       featureCount: a._count.features,
-      deadThresholdDays:    a.deadThresholdDays,
-      dormantThresholdDays: a.dormantThresholdDays,
+      windowDays:           a.windowDays,
+      minUsers:             a.minUsers,
+      reachPct:             a.reachPct,
+      usePct:               a.usePct,
       eventRetentionDays:   a.eventRetentionDays,
       aiInsightsEnabled:    a.aiInsightsEnabled,
       aiInsightsMode:       a.aiInsightsMode,
@@ -92,8 +95,10 @@ appsRouter.post('/', jwtAuth, async (req: AuthRequest, res) => {
 // PATCH /api/v1/apps/:appId — rename or update settings
 const UpdateAppSchema = z.object({
   name:                 z.string().min(1).optional(),
-  deadThresholdDays:    z.number().int().min(1).max(365).optional(),
-  dormantThresholdDays: z.number().int().min(1).max(365).optional(),
+  windowDays:           z.number().int().min(7).max(180).optional(),
+  minUsers:             z.number().int().min(1).max(1_000_000).optional(),
+  reachPct:             z.number().min(0.01).max(100).optional(),
+  usePct:               z.number().min(0.01).max(100).optional(),
   eventRetentionDays:   z.number().int().min(1).max(365).optional(),
   aiInsightsEnabled:    z.boolean().optional(),
   aiInsightsMode:       z.enum(['nightly', 'on_demand']).optional(),
@@ -113,11 +118,15 @@ appsRouter.patch('/:appId', jwtAuth, async (req: AuthRequest, res) => {
       data: result.data,
       include: { _count: { select: { features: true } } },
     })
+    const { windowDays, minUsers, reachPct, usePct } = result.data
+    if (windowDays ?? minUsers ?? reachPct ?? usePct) await classifyAllFeatures(updated.id)
     res.json({
       id: updated.id, name: updated.name, packageName: updated.packageName,
       apiKey: updated.apiKey, createdAt: updated.createdAt, featureCount: updated._count.features,
-      deadThresholdDays:    updated.deadThresholdDays,
-      dormantThresholdDays: updated.dormantThresholdDays,
+      windowDays:           updated.windowDays,
+      minUsers:             updated.minUsers,
+      reachPct:             updated.reachPct,
+      usePct:               updated.usePct,
       eventRetentionDays:   updated.eventRetentionDays,
       aiInsightsEnabled:    updated.aiInsightsEnabled,
       aiInsightsMode:       updated.aiInsightsMode,
@@ -196,7 +205,7 @@ appsRouter.get('/:appId/features', jwtAuth, async (req: AuthRequest, res) => {
     ])
     res.json({
       data: features.map(f => ({
-        ...f,
+        ...describeFeature(f, owned),
         daysSinceLastUse: f.lastInteraction
           ? Math.floor((Date.now() - f.lastInteraction.getTime()) / 86_400_000)
           : null,
@@ -216,10 +225,12 @@ appsRouter.get('/:appId/export', jwtAuth, async (req: AuthRequest, res) => {
     const features = await prisma.feature.findMany({ where: { appId: req.params.appId } })
     if ((req.query.format as string) === 'csv') {
       const csvEscape = (val: string) => `"${val.replace(/"/g, '""')}"`
-      const header = 'featureId,elementType,resourceName,screenName,state,lastInteraction\n'
+      const header = 'featureId,elementType,resourceName,screenName,reason,viewers,users,stoppedUsers,decision,lastInteraction\n'
+      const evidenceCells = (e: Evidence | null) => e ? [e.viewers, e.users, e.stoppedUsers] : ['', '', '']
       const rows = features.map(f =>
         [csvEscape(f.id), csvEscape(f.elementType), csvEscape(f.resourceName ?? ''),
-         csvEscape(f.screenName), csvEscape(f.state), csvEscape(f.lastInteraction?.toISOString() ?? '')].join(',')
+         csvEscape(f.screenName), csvEscape(f.state),
+         ...evidenceCells(f.evidence as unknown as Evidence | null), csvEscape(f.decision ?? ''), csvEscape(f.lastInteraction?.toISOString() ?? '')].join(',')
       ).join('\n')
       res.setHeader('Content-Type', 'text/csv')
       const safeName = owned.name.replace(/[^\w\-]/g, '_')

@@ -1,4 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
+import StateBadge from '../components/StateBadge'
+import { REASONS, type Reason } from '../reasons'
 import { isLoggedIn, clearToken } from '../api/client'
 
 const SECTIONS = [
@@ -6,7 +8,6 @@ const SECTIONS = [
   { id: 'getting-started', label: 'Getting Started' },
   { id: 'sdk-integration', label: 'SDK Integration' },
   { id: 'how-it-works',    label: 'How It Works'    },
-  { id: 'analytics',       label: 'Analytics'       },
   { id: 'api-reference',   label: 'API Reference'   },
 ]
 
@@ -72,8 +73,10 @@ const ENDPOINTS: Endpoint[] = [
   "name": "My App",
   "packageName": "com.example.myapp",
   "apiKey": "fp_...",
-  "dormantThresholdDays": 14,
-  "deadThresholdDays": 30,
+  "windowDays": 30,
+  "minUsers": 100,
+  "reachPct": 1,
+  "usePct": 1,
   "eventRetentionDays": 7,
   "aiInsightsEnabled": false,
   "aiInsightsMode": "nightly"
@@ -95,8 +98,8 @@ const ENDPOINTS: Endpoint[] = [
       description: 'All fields optional.',
       request: `{
   "name": "New Name",
-  "dormantThresholdDays": 21,
-  "deadThresholdDays": 45,
+  "windowDays": 60,
+  "minUsers": 500,
   "eventRetentionDays": 14,
   "aiInsightsEnabled": true,
   "aiInsightsMode": "on_demand"
@@ -141,79 +144,44 @@ const ENDPOINTS: Endpoint[] = [
       response: 'Updated config object',
     },
   },
-  // Dashboard
+  // Removal candidates
   {
-    method: 'GET', path: '/apps/:appId/dashboard', auth: 'JWT', desc: 'Feature counts + 10 most recent state transitions',
+    method: 'GET', path: '/apps/:appId/candidates', auth: 'JWT', desc: 'What can be removed and why, and what was already decided',
     details: {
       response: `{
-  "counts": { "TOTAL": 22, "THRIVING": 12, "DECLINING": 3, "DORMANT": 5, "DEAD": 2 },
-  "recentTransitions": [{
-    "featureId": "...",
+  "counts": { "in_use": 12, "seen_ignored": 3, "not_enough_data": 5 },
+  "candidates": [{
+    "id": "...",
     "resourceName": "btn_share",
-    "oldState": "DORMANT",
-    "newState": "DEAD",
-    "changedAt": "2026-06-30T02:00:00Z"
-  }]
+    "screenName": "MainActivity",
+    "state": "seen_ignored",
+    "confidence": "high",
+    "summary": "1,240 people saw it in the last 30 days and 3 used it.",
+    "warnings": [],
+    "evidence": { "windowDays": 30, "observedDays": 60, "activeUsers": 1500, "viewers": 1240, "users": 3, "stoppedUsers": 0 },
+    "decision": null
+  }],
+  "decided": []
 }`,
+      errors: '403 not owner · 404 not found',
     },
   },
   {
-    method: 'GET', path: '/apps/:appId/dead', auth: 'JWT', desc: 'List all DEAD features',
+    method: 'GET', path: '/apps/:appId/transitions', auth: 'JWT', desc: 'Paginated log of reason changes',
     details: {
-      description: 'Uses (appId, state) index — target <5 ms.',
-      response: 'Array of Feature objects',
-    },
-  },
-  {
-    method: 'GET', path: '/apps/:appId/declining', auth: 'JWT', desc: 'List all DECLINING features',
-    details: {
-      response: 'Array of Feature objects',
-    },
-  },
-  {
-    method: 'GET', path: '/apps/:appId/transitions', auth: 'JWT', desc: 'Paginated state-transition log',
-    details: {
-      queryParams: 'toState (THRIVING|DECLINING|DORMANT|DEAD, optional) · sort (asc|desc, default desc) · page · limit',
+      queryParams: 'toState (a reason, optional) · sort (asc|desc, default desc) · page · limit',
       response: `{ "data": [...], "pagination": { "page": 1, "limit": 20, "total": 42 } }`,
     },
   },
-  {
-    method: 'GET', path: '/apps/:appId/trend', auth: 'JWT', desc: 'Daily interaction-rate trend (last N days)',
-    details: {
-      queryParams: 'days (default 30)',
-      response: `[{ "date": "2026-06-29", "avgInteractionRate": 0.047 }]`,
-    },
-  },
-  // Analytics & insights
-  {
-    method: 'GET', path: '/apps/:appId/analytics', auth: 'JWT', desc: 'Per-screen stats, declining features, reach percentages',
-    details: {
-      response: `{
-  "screenBreakdown": [
-    { "screenName": "MainActivity", "total": 22, "thriving": 18, "declining": 2, "dormant": 1, "dead": 1, "healthPct": 82 }
-  ],
-  "topDeclining": [
-    { "resourceName": "btn_share", "screenName": "MainActivity", "state": "DECLINING", "wowChangePct": 35 }
-  ],
-  "rateHistogram": [
-    { "bucket": "0-10%", "count": 5 },
-    { "bucket": "10-30%", "count": 8 }
-  ],
-  "featureReach": [
-    { "resourceName": "btn_checkout", "screenName": "MainActivity", "reachPct": 34 }
-  ],
-  "dauTrend": [{ "date": "2026-06-29", "dailyActiveUsers": 1240 }]
-}`,
-    },
-  },
+  // Insights
   {
     method: 'GET', path: '/apps/:appId/insights', auth: 'JWT', desc: 'AI health summary + action bullets (requires AI Insights enabled)',
     details: {
       description: 'Returns 200 even when no insight could be produced — check the unavailable flag rather than relying on an error status.',
       response: `// success:
 {
-  "summary": "Your app's engagement dropped 18% this week...",
-  "bullets": ["Remove btn_share — 0 interactions in 45 days", "..."],
+  "summary": "Five features could be removed...",
+  "bullets": ["Remove btn_share: 1,240 people saw it and 3 used it", "..."],
   "generatedAt": "2026-06-30T02:00:00Z"
 }
 
@@ -226,14 +194,14 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'GET', path: '/apps/:appId/features', auth: 'JWT', desc: 'Paginated feature list (filter by state, sort)',
     details: {
-      queryParams: 'state (THRIVING|DECLINING|DORMANT|DEAD) · sort (lastInteraction_desc|lastInteraction_asc|name_asc, default lastInteraction_desc — unrecognized values silently fall back to the default) · page · limit',
+      queryParams: 'state (not_enough_data|in_use|not_reached|seen_ignored|abandoned|essential) · sort (lastInteraction_desc|lastInteraction_asc|name_asc, default lastInteraction_desc — unrecognized values silently fall back to the default) · page · limit',
       response: `{
   "data": [{
     "id": "...",
     "screenName": "MainActivity",
     "resourceName": "btn_checkout",
     "elementType": "Button",
-    "state": "DEAD",
+    "state": "seen_ignored",
     "isIgnored": false,
     "firstSeen": "2026-05-01T00:00:00Z",
     "lastInteraction": null,
@@ -278,6 +246,22 @@ const ENDPOINTS: Endpoint[] = [
       response: `{ "id": "...", "isIgnored": true }`,
     },
   },
+  {
+    method: 'PATCH', path: '/features/:featureId/decision', auth: 'JWT', desc: 'Store the team\'s decision about a feature',
+    details: {
+      description: 'decision is remove, keep, check_again or null to take it back. A decided feature is not suggested again, except check_again, which returns after another window.',
+      request: `{ "decision": "keep", "note": "Legal needs it" }`,
+      response: 'Updated Feature object',
+      errors: '400 unknown decision · 403 not owner · 404 not found',
+    },
+  },
+  {
+    method: 'PATCH', path: '/features/:featureId/essential', auth: 'JWT', desc: 'Mark a rarely used feature as one that must stay',
+    details: {
+      request: `{ "essential": true }`,
+      response: 'Updated Feature object',
+    },
+  },
   // Cron & SDK
   {
     method: 'POST', path: '/cron/trigger', auth: 'JWT', desc: 'Manually trigger nightly classification run',
@@ -315,6 +299,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'POST', path: '/events/discover', auth: 'API Key', desc: 'SDK — register newly discovered UI features',
     details: {
+      description: 'Debug builds send debug: true. The element is then known to exist, and its waiting period starts when a release build reports it.',
       request: `{
   "features": [{
     "featureId": "sha256...",
@@ -322,7 +307,8 @@ const ENDPOINTS: Endpoint[] = [
     "resourceName": "btn_checkout",
     "elementType": "Button",
     "hierarchyPath": "root/frame/btn_checkout"
-  }]
+  }],
+  "debug": false
 }`,
       response: `{ "registered": 3, "errors": [] }`,
     },
@@ -359,48 +345,14 @@ function Section({ id, title, children }: { id: string; title: string; children:
   )
 }
 
-const ANALYTICS_METRICS = [
-  {
-    name: 'Interaction Rate',
-    badge: 'Per feature · daily',
-    detail: 'A rate of 0.05 means 5% of sessions where the feature was visible resulted in a tap. Values below 0.01 sustained for 14+ days trigger a DORMANT classification.',
-  },
-  {
-    name: 'Week-over-Week Change',
-    badge: 'Per feature · weekly',
-    detail: 'Used to detect DECLINING features before they go DORMANT. A −30% WoW change over two consecutive weeks is a strong DECLINING signal. Computed from WeeklyAggregate, not raw events.',
-  },
-  {
-    name: 'Feature Reach',
-    badge: 'Per feature · daily',
-    detail: 'Shows how broadly a feature is used across your user base, not just total tap count. A feature tapped 1000 times by 10 power users has very different health than one tapped 1000 times by 1000 users. Computed as that feature\'s most recent unique-user count divided by the app\'s most recent Daily Active Users.',
-  },
-  {
-    name: 'Screen Health',
-    badge: 'Per screen · daily',
-    detail: 'Buckets every screen\'s features into THRIVING, DECLINING + DORMANT (shown as one combined "Declining / Dormant" segment), and DEAD, then sorts screens worst-to-best by % THRIVING. Identifies which screens drive engagement vs. which are quietly accumulating dead weight.',
-  },
-  {
-    name: 'Daily Active Users (DAU)',
-    badge: 'Per app · daily',
-    detail: 'Used as the denominator for Feature Reach and as context for interpreting raw interaction counts. Stored in AppDailyStats — one row per app per day.',
-  },
-  {
-    name: 'Daily Trend',
-    badge: 'Per app · last 30 days',
-    detail: 'Shows overall DAU over time as a line chart. A sustained drop often precedes a wave of DORMANT/DEAD classifications. Returned as the dauTrend field of GET /apps/:appId/analytics, not a separate endpoint.',
-  },
-  {
-    name: 'Interaction Rate Distribution',
-    badge: 'Per app · snapshot',
-    detail: 'A histogram of how many features fall into each interaction-rate tier (0–10%, 10–30%, 30–60%, 60–100%) based on their most recent DailyAggregate. A tier count skewed toward 0–10% signals a large, growing DORMANT/DEAD backlog even before classification catches up.',
-  },
-  {
-    name: 'AI Insights',
-    badge: 'Per app · optional',
-    detail: 'Available in two modes: nightly (pre-computed by cron, instant load) or on-demand (fresh on each Analytics page visit). Requires OPENROUTER_API_KEY on the server — never exposed to the portal.',
-  },
-]
+const REASON_RULES: Record<Reason, string> = {
+  not_enough_data: 'The default. The feature or the app has been watched for less than the window, or fewer people than needed used the app or saw the feature.',
+  not_reached:     'Fewer than 1% of the active people saw it.',
+  seen_ignored:    'Enough people saw it, and fewer than 1% of them used it.',
+  abandoned:       'At least four of every five people who used it have not used it in this window, though they still use the app, and fewer than 1% of the active people use it now.',
+  essential:       'Your team marked it. The numbers are still shown, but it is never suggested for removal.',
+  in_use:          'Everything else.',
+}
 
 export default function LandingDocs() {
   const [activeId, setActiveId] = useState('overview')
@@ -519,17 +471,17 @@ export default function LandingDocs() {
             <Section id="overview" title="Overview">
               <div className="flex flex-col gap-4">
                 <p className="text-slate-600" style={{ fontSize: 14, lineHeight: 1.7 }}>
-                  FeaturePulse is an Android SDK that automatically detects every interactive UI element in your app, tracks how often users interact with it, and classifies each feature as <strong>THRIVING</strong>, <strong>DECLINING</strong>, <strong>DORMANT</strong>, or <strong>DEAD</strong> — with no changes to your activities or fragments.
+                  FeaturePulse is an Android SDK that automatically detects every interactive UI element in your app, counts how many people see and use it, and suggests which ones you can remove and why, with no changes to your activities or fragments.
                 </p>
                 <p className="text-slate-600" style={{ fontSize: 14, lineHeight: 1.7 }}>
-                  The system has three components: the <strong>Android SDK</strong> (event collection), the <strong>backend API</strong> (aggregation and classification), and the <strong>web portal</strong> (analytics dashboard). You interact with the SDK and the portal — the backend is fully managed.
+                  The system has three components: the <strong>Android SDK</strong> (event collection), the <strong>backend API</strong> (aggregation and classification), and the <strong>web portal</strong> (what to remove, and why). You interact with the SDK and the portal — the backend is fully managed.
                 </p>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
                   {[
                     { label: 'Touch interception', value: 'Window.Callback proxy — zero Activity changes' },
                     { label: 'Fingerprinting', value: 'SHA256(screen + resourceId) with hierarchy fallback' },
                     { label: 'Event batching', value: 'Circular buffer (500 events), flushed every 30 min via WorkManager' },
-                    { label: 'Classification', value: 'Nightly at 02:00 UTC — or trigger manually from dashboard' },
+                    { label: 'Classification', value: 'Nightly at 02:00 UTC, or right away with "Check now"' },
                   ].map(({ label, value }) => (
                     <div key={label}>
                       <p className="text-slate-500 font-semibold mb-0.5" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</p>
@@ -548,7 +500,7 @@ export default function LandingDocs() {
                   { n: 3, title: 'Add the SDK', body: 'Add the JitPack repository and the FeaturePulse dependency to your Gradle build files. See SDK Integration below.' },
                   { n: 4, title: 'Add your API key to AndroidManifest.xml', body: 'Add two <meta-data> entries inside your <application> tag with your API key and App ID. The SDK initializes itself automatically — no Application class changes needed.' },
                   { n: 5, title: 'Run your app', body: 'The SDK auto-detects all interactive UI elements and starts sending interaction events. No manual tagging required.' },
-                  { n: 6, title: 'View your dashboard', body: "Open the portal. After events arrive and the first classification runs, you'll see feature counts and states. Trigger classification manually anytime using the \"Run Cron Now\" button on Dashboard or Features." },
+                  { n: 6, title: 'View your dashboard', body: "Open the portal. After events arrive and the first classification runs, you'll see your features. The first suggestions come after 30 days and 100 active people, both of which you can change in Settings." },
                 ].map(({ n, title, body }) => (
                   <li key={n} className="flex gap-4">
                     <span
@@ -657,45 +609,19 @@ export default function LandingDocs() {
               </div>
             </Section>
 
-            <Section id="how-it-works" title="How Classification Works">
+            <Section id="how-it-works" title="How a Feature Gets Its Reason">
               <div className="flex flex-col gap-5">
 
-                <div className="bg-white rounded-xl border border-slate-200 p-6">
-                  <p className="text-slate-700 font-semibold mb-4" style={{ fontSize: 13 }}>State Machine</p>
-                  <div className="flex items-center justify-center gap-2 flex-wrap">
-                    {[
-                      { label: 'THRIVING',  color: '#16A34A', bg: '#DCFCE7' },
-                      { label: 'DECLINING', color: '#CA8A04', bg: '#FEF9C3' },
-                      { label: 'DORMANT',   color: '#94A3B8', bg: '#F1F5F9' },
-                      { label: 'DEAD',      color: '#DC2626', bg: '#FEE2E2' },
-                    ].map((s, i, arr) => (
-                      <div key={s.label} className="flex items-center gap-2">
-                        <span className="rounded-full font-bold px-3 py-1" style={{ background: s.bg, color: s.color, fontSize: 12 }}>
-                          {s.label}
-                        </span>
-                        {i < arr.length - 1 && <span className="text-slate-300 font-bold">→</span>}
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-slate-400 text-center mt-3" style={{ fontSize: 11.5 }}>
-                    Recovery to THRIVING happens whenever a feature no longer matches DEAD, DORMANT, or DECLINING — there's no fixed recovery-rate threshold.
-                  </p>
-                </div>
-
+                <p className="text-slate-600" style={{ fontSize: 14, lineHeight: 1.7 }}>
+                  Every feature gets a reason, based on how many different people saw it and used it in the last 30 days. Taps are not counted, because one person tapping a hundred times is still one person.
+                </p>
                 <div className="flex flex-col gap-3">
-                  {[
-                    { state: 'THRIVING',  color: '#16A34A', bg: '#DCFCE7', rule: 'Default / fallthrough state — reached whenever DEAD, DORMANT, and DECLINING all fail to match.', detail: 'Newly discovered features start here; features also return here once usage is no longer dropping >20% WoW, sub-1% for the DORMANT window, or zero for the DEAD window.' },
-                    { state: 'DECLINING', color: '#CA8A04', bg: '#FEF9C3', rule: 'Interaction rate dropped more than 20% week-over-week.',                  detail: 'Early warning — compared to the previous 7-day window.' },
-                    { state: 'DORMANT',   color: '#94A3B8', bg: '#F1F5F9', rule: 'Interaction rate below 1% for 14+ consecutive days.',                    detail: 'Threshold configurable in Settings. Sustained low usage.' },
-                    { state: 'DEAD',      color: '#DC2626', bg: '#FEE2E2', rule: 'Zero interactions across all users for 30+ consecutive days.',           detail: 'Threshold configurable in Settings. Safe to remove from the app.' },
-                  ].map(({ state, color, bg, rule, detail }) => (
-                    <div key={state} className="bg-white rounded-xl border border-slate-200 p-4 flex gap-4">
-                      <span className="flex-shrink-0 self-start rounded-full font-bold px-2.5 py-0.5" style={{ background: bg, color, fontSize: 11 }}>
-                        {state}
-                      </span>
+                  {(Object.keys(REASON_RULES) as Reason[]).map(reason => (
+                    <div key={reason} className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-2 sm:gap-4">
+                      <div className="flex-shrink-0" style={{ width: 140 }}><StateBadge state={reason} /></div>
                       <div>
-                        <p className="text-slate-900 font-semibold" style={{ fontSize: 13 }}>{rule}</p>
-                        <p className="text-slate-400 mt-0.5" style={{ fontSize: 12 }}>{detail}</p>
+                        <p className="text-slate-900 font-semibold" style={{ fontSize: 13 }}>{REASONS[reason].meaning}</p>
+                        <p className="text-slate-500 mt-0.5" style={{ fontSize: 12.5 }}>{REASON_RULES[reason]}</p>
                       </div>
                     </div>
                   ))}
@@ -703,44 +629,30 @@ export default function LandingDocs() {
 
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
                   <div>
-                    <p className="text-slate-900 font-semibold mb-1" style={{ fontSize: 13 }}>What is "interaction rate"?</p>
+                    <p className="text-slate-900 font-semibold mb-1" style={{ fontSize: 13 }}>How sure is it?</p>
                     <p className="text-slate-500" style={{ fontSize: 13 }}>
-                      <strong>interactions ÷ impressions</strong> for a given day. An impression is any session where the feature was visible; an interaction is a tap or engagement event. A rate of 0.05 means 5% of sessions resulted in a tap.
+                      Confidence is high when ten times the required people back the answer. It is low when the numbers may be about something else: the element has no resource ID or test tag, only debug builds have reported it, or no device has reported it lately and it may already be gone.
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-900 font-semibold mb-1" style={{ fontSize: 13 }}>Changing the rules</p>
+                    <p className="text-slate-500" style={{ fontSize: 13 }}>
+                      The number of days, the number of people and both percentages are set per app in Settings.
                     </p>
                   </div>
                   <div>
                     <p className="text-slate-900 font-semibold mb-1" style={{ fontSize: 13 }}>Schedule</p>
                     <p className="text-slate-500" style={{ fontSize: 13 }}>
-                      Classification runs nightly at <strong>02:00 UTC</strong> via GitHub Actions. Trigger it manually anytime from Dashboard or Features — "Run Cron Now".
+                      Features are checked nightly at <strong>02:00 UTC</strong> via GitHub Actions. To check right away, press "Check now".
                     </p>
                   </div>
                   <div>
                     <p className="text-slate-900 font-semibold mb-1" style={{ fontSize: 13 }}>Ignored features</p>
                     <p className="text-slate-500" style={{ fontSize: 13 }}>
-                      Mark any feature as "ignored" from the Features list to exclude it from classification. Useful for system UI elements or features you intentionally keep.
+                      Mark any feature as "ignored" from the Features list to exclude it from classification. Useful for system UI elements. For something rarely used that must stay, such as account recovery, use Essential instead.
                     </p>
                   </div>
                 </div>
-              </div>
-            </Section>
-
-            <Section id="analytics" title="Analytics">
-              <p className="text-slate-600 mb-5" style={{ fontSize: 14, lineHeight: 1.7 }}>
-                The Analytics page aggregates all collected data into actionable metrics. Available via <code className="bg-slate-100 px-1 rounded font-mono text-xs">GET /apps/:appId/analytics</code>.
-              </p>
-              <div className="flex flex-col gap-2">
-                {ANALYTICS_METRICS.map(({ name, badge, detail }) => (
-                  <div
-                    key={name}
-                    className="bg-white rounded-xl border border-slate-200 p-4"
-                  >
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <p className="text-slate-900 font-semibold" style={{ fontSize: 13 }}>{name}</p>
-                      <span className="bg-slate-100 text-slate-400 rounded px-2 py-px font-mono flex-shrink-0" style={{ fontSize: 10 }}>{badge}</span>
-                    </div>
-                    <p className="text-slate-500" style={{ fontSize: 13, lineHeight: 1.6 }}>{detail}</p>
-                  </div>
-                ))}
               </div>
             </Section>
 

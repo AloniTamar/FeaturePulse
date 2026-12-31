@@ -25,8 +25,16 @@ model App {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
   config      Json     @default("{}")
-  deadThresholdDays     Int @default(30)
-  dormantThresholdDays  Int @default(14)
+  /// How far back a feature is judged, and how long it must be watched first
+  windowDays      Int      @default(30)
+  /// How many different people a verdict needs
+  minUsers        Int      @default(100)
+  /// Seen by fewer than this share of the active people: not reached
+  reachPct        Float    @default(1)
+  /// Used by fewer than this share of the people who saw it: ignored
+  usePct          Float    @default(1)
+  /// FeatureDevice and AppDevice are complete from here on
+  deviceDataSince DateTime @default(now())
   eventRetentionDays    Int @default(7)
   aiInsightsEnabled    Boolean  @default(false)
   aiInsightsMode       String   @default("nightly")
@@ -39,6 +47,7 @@ model App {
   dailyAggregates      DailyAggregate[]
   appDailyStats        AppDailyStats[]
   appInsight           AppInsight?
+  devices              AppDevice[]
 }
 
 model Feature {
@@ -51,12 +60,25 @@ model Feature {
   hierarchyPath    String?
   firstSeen        DateTime  @default(now())
   lastInteraction  DateTime?
-  state            String    @default("THRIVING")
+  /// First time a release build reported it. Null while only debug builds have.
+  liveSince        DateTime?
+  /// Last time any build reported that it exists
+  lastRegistered   DateTime  @default(now())
+  /// not_enough_data | in_use | not_reached | seen_ignored | abandoned | essential
+  state            String    @default("not_enough_data")
+  /// The numbers behind the state, from the same run
+  evidence         Json?
+  isEssential      Boolean   @default(false)
+  /// The team's decision: remove | keep | check_again
+  decision         String?
+  decisionNote     String?
+  decidedAt        DateTime?
+  checkAgainAt     DateTime?
   isIgnored        Boolean   @default(false)
   stableId         Boolean   @default(true)
   metadata         Json      @default("{}")
   dailyAggregates  DailyAggregate[]
-  weeklyAggregates WeeklyAggregate[]
+  devices          FeatureDevice[]
   stateTransitions StateTransition[]
 
   @@index([appId, state])
@@ -118,18 +140,25 @@ model AppDailyStats {
   @@index([appId, date])
 }
 
-model WeeklyAggregate {
-  featureId          String
-  weekStart          DateTime
-  avgInteractionRate Float    @default(0.0)
-  totalInteractions  Int      @default(0)
-  totalImpressions   Int      @default(0)
-  uniqueViewers      Int      @default(0)
-  uniqueUsers        Int      @default(0)
-  feature            Feature  @relation(fields: [featureId], references: [id], onDelete: Cascade)
+/// When each device last saw and last used a feature. Counting people over a window needs this,
+/// because daily counts cannot be added up. Rows older than two windows are deleted.
+model FeatureDevice {
+  featureId String
+  deviceId  String
+  lastSeen  DateTime
+  lastUsed  DateTime?
+  feature   Feature   @relation(fields: [featureId], references: [id], onDelete: Cascade)
 
-  @@id([featureId, weekStart])
-  @@index([featureId, weekStart])
+  @@id([featureId, deviceId])
+}
+
+model AppDevice {
+  appId      String
+  deviceId   String
+  lastActive DateTime
+  app        App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@id([appId, deviceId])
 }
 
 model AppInsight {

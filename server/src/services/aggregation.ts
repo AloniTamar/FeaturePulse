@@ -2,15 +2,6 @@ import { prisma } from '../db/client'
 import { classifyAllFeatures } from './classification'
 import { generateAndSaveInsights } from './insights'
 
-export function getISOWeekStart(date: Date): Date {
-  const d = new Date(date)
-  d.setUTCHours(0, 0, 0, 0)
-  const day = d.getUTCDay()
-  const diff = day === 0 ? -6 : 1 - day
-  d.setUTCDate(d.getUTCDate() + diff)
-  return d
-}
-
 export async function aggregateDay(appId: string, date: Date): Promise<void> {
   const startOfDay = new Date(date)
   startOfDay.setUTCHours(0, 0, 0, 0)
@@ -88,64 +79,8 @@ export async function aggregateDay(appId: string, date: Date): Promise<void> {
       totalInteractions: Number(appStats?.totalInteractions ?? 0),
     },
   })
-
-  await updateWeeklyAggregates(appId, date)
 }
 
-async function updateWeeklyAggregates(appId: string, date: Date): Promise<void> {
-  const weekStart = getISOWeekStart(date)
-  const weekEnd   = new Date(weekStart)
-  weekEnd.setUTCDate(weekEnd.getUTCDate() + 7)
-
-  // Recompute week totals from DailyAggregate (uses the new appId index — no join needed)
-  const rows = await prisma.$queryRaw<{
-    featureId: string
-    avgRate: number
-    totalInteractions: bigint
-    totalImpressions: bigint
-    maxUniqueViewers: bigint
-    maxUniqueUsers: bigint
-  }[]>`
-    SELECT
-      "featureId",
-      AVG("interactionRate")::float AS "avgRate",
-      SUM("interactions")           AS "totalInteractions",
-      SUM("impressions")            AS "totalImpressions",
-      MAX("uniqueViewers")          AS "maxUniqueViewers",
-      MAX("uniqueUsers")            AS "maxUniqueUsers"
-    FROM "DailyAggregate"
-    WHERE "appId" = ${appId}
-      AND "date" >= ${weekStart}
-      AND "date" < ${weekEnd}
-    GROUP BY "featureId"
-  `
-
-  await Promise.all(
-    rows.map(row =>
-      prisma.weeklyAggregate.upsert({
-        where: { featureId_weekStart: { featureId: row.featureId, weekStart } },
-        update: {
-          avgInteractionRate: row.avgRate,
-          totalInteractions:  Number(row.totalInteractions),
-          totalImpressions:   Number(row.totalImpressions),
-          uniqueViewers:      Number(row.maxUniqueViewers),
-          uniqueUsers:        Number(row.maxUniqueUsers),
-        },
-        create: {
-          featureId: row.featureId,
-          weekStart,
-          avgInteractionRate: row.avgRate,
-          totalInteractions:  Number(row.totalInteractions),
-          totalImpressions:   Number(row.totalImpressions),
-          uniqueViewers:      Number(row.maxUniqueViewers),
-          uniqueUsers:        Number(row.maxUniqueUsers),
-        },
-      })
-    )
-  )
-}
-
-/** Classification decides DEAD from lastInteraction, so it must be current before classifying. */
 export async function updateLastInteractions(appId: string): Promise<void> {
   await prisma.$executeRaw`
     UPDATE "Feature" f
@@ -159,6 +94,41 @@ export async function updateLastInteractions(appId: string): Promise<void> {
     WHERE f."id" = e."featureId"
       AND (f."lastInteraction" IS NULL OR f."lastInteraction" < e."latest")
   `
+}
+
+/** Remembers when each device last saw and used each feature. Safe to repeat over the same events. */
+async function recordDevices(appId: string): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO "FeatureDevice" ("featureId", "deviceId", "lastSeen", "lastUsed")
+    SELECT e."featureId", e."deviceId", MAX(e."timestamp"), MAX(e."timestamp") FILTER (WHERE e."eventType" != 'IMPRESSION')
+    FROM "RawEvent" e
+    JOIN "Feature" f ON f."id" = e."featureId"
+    WHERE e."appId" = ${appId} AND e."deviceId" IS NOT NULL
+    GROUP BY e."featureId", e."deviceId"
+    ON CONFLICT ("featureId", "deviceId") DO UPDATE SET
+      "lastSeen" = GREATEST("FeatureDevice"."lastSeen", EXCLUDED."lastSeen"),
+      "lastUsed" = GREATEST("FeatureDevice"."lastUsed", EXCLUDED."lastUsed")
+  `
+  await prisma.$executeRaw`
+    INSERT INTO "AppDevice" ("appId", "deviceId", "lastActive")
+    SELECT "appId", "deviceId", MAX("timestamp")
+    FROM "RawEvent"
+    WHERE "appId" = ${appId} AND "deviceId" IS NOT NULL
+    GROUP BY "appId", "deviceId"
+    ON CONFLICT ("appId", "deviceId") DO UPDATE SET
+      "lastActive" = GREATEST("AppDevice"."lastActive", EXCLUDED."lastActive")
+  `
+}
+
+/** Verdicts look back two windows, so nothing older is kept. */
+async function forgetOldDevices(appId: string, windowDays: number): Promise<void> {
+  const cutoff = new Date(Date.now() - 2 * windowDays * 86_400_000)
+  await prisma.$transaction([
+    prisma.featureDevice.deleteMany({ where: { feature: { appId }, lastSeen: { lt: cutoff } } }),
+    prisma.appDevice.deleteMany({ where: { appId, lastActive: { lt: cutoff } } }),
+    // If the window grows later, features wait until the longer period has been recorded
+    prisma.app.updateMany({ where: { id: appId, deviceDataSince: { lt: cutoff } }, data: { deviceDataSince: cutoff } }),
+  ])
 }
 
 /** Ingestion accepts events up to this old, so a finished day can still change. */
@@ -190,7 +160,7 @@ export async function runNightlyAggregation(appIds?: string[]): Promise<string[]
   console.log('[Cron] Starting nightly aggregation…')
   const apps = await prisma.app.findMany({
     where: appIds ? { id: { in: appIds } } : undefined,
-    select: { id: true, eventRetentionDays: true, aiInsightsEnabled: true, aiInsightsMode: true },
+    select: { id: true, eventRetentionDays: true, windowDays: true, aiInsightsEnabled: true, aiInsightsMode: true },
   })
 
   const failed: string[] = []
@@ -199,6 +169,8 @@ export async function runNightlyAggregation(appIds?: string[]): Promise<string[]
       const retentionDays = app.eventRetentionDays ?? 7
       await aggregateRecentDays(app.id, retentionDays)
       await updateLastInteractions(app.id)
+      await recordDevices(app.id)
+      await forgetOldDevices(app.id, app.windowDays)
       await classifyAllFeatures(app.id)
 
       // Whole days only: a partly deleted day would be recomputed with numbers that are too low

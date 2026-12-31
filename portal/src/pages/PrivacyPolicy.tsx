@@ -62,7 +62,7 @@ export default function PrivacyPolicy() {
         </a>
 
         <h1 className="text-slate-900 font-extrabold mb-1" style={{ fontSize: 28, letterSpacing: '-0.5px' }}>Privacy Policy</h1>
-        <p className="text-slate-400 mb-10" style={{ fontSize: 13 }}>Last updated: 2026-06-19</p>
+        <p className="text-slate-400 mb-10" style={{ fontSize: 13 }}>Last updated: 2026-12-31</p>
 
         <section className="mb-10">
           <h2 className="text-slate-900 font-bold mb-3" style={{ fontSize: 17 }}>What data we collect</h2>
@@ -117,7 +117,7 @@ export default function PrivacyPolicy() {
         <section className="mb-10">
           <h2 className="text-slate-900 font-bold mb-3" style={{ fontSize: 17 }}>How data is used</h2>
           <p className="text-slate-600" style={{ fontSize: 14, lineHeight: 1.7 }}>
-            Raw interaction events are used solely to compute aggregated UI health metrics (interaction rate, feature state). Raw events are automatically deleted after the configured retention period (default: 7 days). Aggregated statistics are retained until the app developer deletes their account.
+            Interaction events are used solely to count how many people see and use each feature. Raw events are automatically deleted after the configured retention period (default: 7 days). For each random device ID we also keep the last time it was active and the last time it saw and used each feature. These are deleted after twice the period the app looks back (default: 60 days, at most 360). Aggregated statistics, which contain no device IDs, are retained until the app developer deletes their account.
           </p>
         </section>
 

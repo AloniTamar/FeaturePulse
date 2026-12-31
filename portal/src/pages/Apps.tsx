@@ -233,7 +233,7 @@ export default function Apps() {
   function handleCreated(app: AppSummary) {
     setShowModal(false)
     reloadApps()
-    nav(`/apps/${app.id}/dashboard`)
+    nav(`/apps/${app.id}/candidates`)
   }
 
   function handleRenamed(updated: AppSummary) {
@@ -292,7 +292,7 @@ export default function Apps() {
               app={app}
               onRenamed={handleRenamed}
               onDeleted={() => handleDeleted(app.id)}
-              onOpen={() => nav(`/apps/${app.id}/dashboard`)}
+              onOpen={() => nav(`/apps/${app.id}/candidates`)}
             />
           ))}
         </div>

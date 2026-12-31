@@ -4,8 +4,7 @@ import {
   Chart as ChartJS,
   CategoryScale, LinearScale,
   PointElement, LineElement,
-  ArcElement, Filler,
-  Title, Tooltip, Legend,
+  Tooltip, Legend,
 } from 'chart.js'
 import './index.css'
 import App from './App'
@@ -13,8 +12,7 @@ import App from './App'
 ChartJS.register(
   CategoryScale, LinearScale,
   PointElement, LineElement,
-  ArcElement, Filler,
-  Title, Tooltip, Legend,
+  Tooltip, Legend,
 )
 
 createRoot(document.getElementById('root')!).render(

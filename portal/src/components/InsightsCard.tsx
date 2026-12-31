@@ -49,7 +49,7 @@ export default function InsightsCard({ appId, enabled, mode }: InsightsCardProps
         <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
           <p className="text-yellow-800 font-semibold" style={{ fontSize: 13 }}>AI Insights Unavailable</p>
           <p className="text-yellow-700 mt-1" style={{ fontSize: 13 }}>{data.reason}</p>
-          <p className="text-yellow-600 mt-1" style={{ fontSize: 11.5 }}>Raw analytics data above is unaffected.</p>
+          <p className="text-yellow-600 mt-1" style={{ fontSize: 11.5 }}>The candidates above are unaffected.</p>
         </div>
       ) : data ? (
         <>

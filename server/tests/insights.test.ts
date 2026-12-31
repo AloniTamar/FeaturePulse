@@ -9,7 +9,6 @@ jest.setTimeout(15000)
 beforeEach(async () => {
   await prisma.appInsight.deleteMany()
   await prisma.appDailyStats.deleteMany()
-  await prisma.weeklyAggregate.deleteMany()
   await prisma.stateTransition.deleteMany()
   await prisma.dailyAggregate.deleteMany()
   await prisma.rawEvent.deleteMany()

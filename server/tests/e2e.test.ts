@@ -1,7 +1,7 @@
 // server/tests/e2e.test.ts
 // Full-flow integration: register → ingest → cron → portal API assertions
 import request from 'supertest'
-import { app } from '../src/index'
+import { app } from './testServer'
 import { prisma } from '../src/db/client'
 import { runNightlyAggregation } from '../src/services/aggregation'
 
@@ -74,64 +74,33 @@ describe('FeaturePulse full flow', () => {
     expect(res.body.accepted).toBe(2)
   })
 
-  it('sets up DEAD feature directly in DB (simulates 31-day silence)', async () => {
-    const thirtyTwoDaysAgo = new Date(Date.now() - 32 * 24 * 60 * 60 * 1000)
-    const thirtyOneDaysAgo = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000)
-
+  it('sets up a feature that 150 people saw and nobody used, watched for over 30 days', async () => {
+    const devices = Array.from({ length: 150 }, (_, i) => `dev_${i}`)
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+    const longAgo = new Date(Date.now() - 32 * 24 * 60 * 60 * 1000)
+    await prisma.app.update({ where: { id: appId }, data: { deviceDataSince: longAgo } })
+    await prisma.appDevice.createMany({ data: devices.map(deviceId => ({ appId, deviceId, lastActive: yesterday })) })
     await prisma.feature.create({
-      data: {
-        id: 'fp_feat_b_dead',
-        appId,
-        elementType: 'Button',
-        resourceName: 'btn_summer_promo',
-        screenName: 'HomeActivity',
-        state: 'THRIVING',
-        lastInteraction: thirtyOneDaysAgo,
-      },
+      data: { id: 'fp_feat_b', appId, elementType: 'Button', resourceName: 'btn_summer_promo', screenName: 'HomeActivity', liveSince: longAgo },
     })
-    await prisma.dailyAggregate.create({
-      data: {
-        featureId: 'fp_feat_b_dead',
-        appId,
-        date: thirtyTwoDaysAgo,
-        impressions: 5,
-        interactions: 0,
-        uniqueUsers: 3,
-        interactionRate: 0.0,
-      },
-    })
+    await prisma.featureDevice.createMany({ data: devices.map(deviceId => ({ featureId: 'fp_feat_b', deviceId, lastSeen: yesterday })) })
+    await prisma.dailyAggregate.create({ data: { featureId: 'fp_feat_b', appId, date: longAgo, impressions: 5, uniqueViewers: 3 } })
   })
 
-  it('runNightlyAggregation classifies features correctly', async () => {
+  it('the nightly job makes it a removal candidate', async () => {
     await runNightlyAggregation()
-
-    const featB = await prisma.feature.findUnique({ where: { id: 'fp_feat_b_dead' } })
-
-    expect(featB).not.toBeNull()
-    expect(featB!.state).toBe('DEAD')
-  })
-
-  it('GET /apps/:appId/dead returns the dead feature', async () => {
     const res = await request(app)
-      .get(`/api/v1/apps/${appId}/dead`)
+      .get(`/api/v1/apps/${appId}/candidates`)
       .set('Authorization', `Bearer ${jwtToken}`)
     expect(res.status).toBe(200)
-    const deadIds = (res.body as Array<{ id: string }>).map(f => f.id)
-    expect(deadIds).toContain('fp_feat_b_dead')
-    expect(deadIds).not.toContain('fp_feat_a_active')
-  })
-
-  it('GET /apps/:appId/dashboard returns correct counts', async () => {
-    const res = await request(app)
-      .get(`/api/v1/apps/${appId}/dashboard`)
-      .set('Authorization', `Bearer ${jwtToken}`)
-    expect(res.status).toBe(200)
-    expect(res.body.counts.DEAD).toBeGreaterThanOrEqual(1)
+    expect(res.body.candidates).toHaveLength(1)
+    expect(res.body.candidates[0]).toMatchObject({ id: 'fp_feat_b', state: 'seen_ignored', confidence: 'medium' })
+    expect(res.body.counts.seen_ignored).toBe(1)
   })
 
   it('PATCH /features/:id/ignore marks feature as ignored', async () => {
     const res = await request(app)
-      .patch('/api/v1/features/fp_feat_b_dead/ignore')
+      .patch('/api/v1/features/fp_feat_b/ignore')
       .set('Authorization', `Bearer ${jwtToken}`)
       .send({ ignore: true })
     expect(res.status).toBe(200)
@@ -140,7 +109,7 @@ describe('FeaturePulse full flow', () => {
 
   it('GET /features/:id/timeline returns timeline array', async () => {
     const res = await request(app)
-      .get('/api/v1/features/fp_feat_b_dead/timeline?days=60')
+      .get('/api/v1/features/fp_feat_b/timeline?days=60')
       .set('Authorization', `Bearer ${jwtToken}`)
     expect(res.status).toBe(200)
     expect(Array.isArray(res.body)).toBe(true)

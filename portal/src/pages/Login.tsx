@@ -22,7 +22,7 @@ export default function Login() {
         setToken(token)
         localStorage.setItem('fp_email', email)
         if (apps.length > 0) {
-          nav(`/apps/${apps[0].id}/dashboard`)
+          nav(`/apps/${apps[0].id}/candidates`)
         } else {
           nav('/apps')
         }

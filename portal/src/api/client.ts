@@ -1,3 +1,5 @@
+import type { Reason } from '../reasons'
+
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 function getToken() { return localStorage.getItem('fp_token') }
@@ -66,8 +68,14 @@ export const api = {
     )
   },
 
-  getDashboard: (appId: string) =>
-    request<{ counts: Record<string, number>; recentTransitions: unknown[] }>(`/apps/${appId}/dashboard`),
+  getCandidates: (appId: string) =>
+    request<CandidatesData>(`/apps/${appId}/candidates`),
+
+  decide: (featureId: string, decision: Decision | null, note?: string) =>
+    request<Feature>(`/features/${featureId}/decision`, { method: 'PATCH', body: JSON.stringify({ decision, note }) }),
+
+  setEssential: (featureId: string, essential: boolean) =>
+    request<Feature>(`/features/${featureId}/essential`, { method: 'PATCH', body: JSON.stringify({ essential }) }),
 
   getFeatures: (appId: string, params: Record<string, string> = {}) => {
     const qs = new URLSearchParams(params).toString()
@@ -83,17 +91,8 @@ export const api = {
   ignoreFeature: (featureId: string, ignore: boolean) =>
     request<Feature>(`/features/${featureId}/ignore`, { method: 'PATCH', body: JSON.stringify({ ignore }) }),
 
-  getTrend: (appId: string, days = 30) =>
-    request<TrendPoint[]>(`/apps/${appId}/trend?days=${days}`),
-
-  getDeadFeatures: (appId: string) =>
-    request<Feature[]>(`/apps/${appId}/dead`),
-
   exportFeatures: (appId: string, format: 'json' | 'csv') =>
     `${BASE}/api/v1/apps/${appId}/export?format=${format}`,
-
-  getAnalytics: (appId: string) =>
-    request<AnalyticsData>(`/apps/${appId}/analytics`),
 
   getInsights: (appId: string) =>
     request<AppInsight>(`/apps/${appId}/insights`),
@@ -106,8 +105,10 @@ export interface AppSummary {
   apiKey: string
   createdAt: string
   featureCount: number
-  deadThresholdDays: number
-  dormantThresholdDays: number
+  windowDays: number
+  minUsers: number
+  reachPct: number
+  usePct: number
   eventRetentionDays: number
   aiInsightsEnabled: boolean
   aiInsightsMode: string
@@ -116,12 +117,36 @@ export interface AppSummary {
   currentMonthEvents: number
 }
 
+export type Decision = 'remove' | 'keep' | 'check_again'
+
+/** Counted in people, over the app's window. */
+export interface Evidence {
+  windowDays: number; observedDays: number; activeUsers: number
+  viewers: number; users: number; stoppedUsers: number
+}
+
 export interface Feature {
   id: string; appId: string; elementType: string; resourceName: string | null
-  screenName: string; state: 'THRIVING' | 'DECLINING' | 'DORMANT' | 'DEAD'
+  screenName: string; state: Reason
   lastInteraction: string | null; firstSeen: string; isIgnored: boolean
   daysSinceLastUse: number | null
   stableId: boolean
+  isEssential: boolean
+  evidence: Evidence | null
+  confidence: 'high' | 'medium' | 'low' | null
+  stillCandidate: boolean
+  summary: string
+  warnings: string[]
+  decision: Decision | null
+  decisionNote: string | null
+  decidedAt: string | null
+  checkAgainAt: string | null
+}
+
+export interface CandidatesData {
+  counts: Partial<Record<Reason, number>>
+  candidates: Feature[]
+  decided: Feature[]
 }
 
 export interface TimelineRow {
@@ -130,7 +155,6 @@ export interface TimelineRow {
 }
 
 export interface Pagination { page: number; limit: number; total: number }
-export interface TrendPoint { date: string; avgInteractionRate: number }
 
 export interface TransitionRecord {
   id: number
@@ -142,29 +166,16 @@ export interface TransitionRecord {
 }
 
 export interface AppSettings {
-  deadThresholdDays: number
-  dormantThresholdDays: number
+  windowDays: number
+  minUsers: number
+  reachPct: number
+  usePct: number
   eventRetentionDays: number
   aiInsightsEnabled?: boolean
   aiInsightsMode?: 'nightly' | 'on_demand'
   openRouterApiKey?: string | null
 }
 
-export interface AnalyticsScreenRow {
-  screenName: string; total: number; thriving: number
-  declining: number; dormant: number; dead: number; healthPct: number
-}
-export interface AnalyticsDecliningRow {
-  id: string; resourceName: string | null; screenName: string
-  state: string; wowChangePct: number; lastInteraction: string | null
-}
-export interface AnalyticsData {
-  screenBreakdown: AnalyticsScreenRow[]
-  topDeclining:    AnalyticsDecliningRow[]
-  dauTrend:        { date: string; dailyActiveUsers: number }[]
-  rateHistogram:   { bucket: string; count: number }[]
-  featureReach:    { featureId: string; resourceName: string | null; screenName: string; reachPct: number }[]
-}
 export type AppInsight =
   | { unavailable: true; reason: string }
   | { unavailable?: false; summary: string; bullets: string[]; generatedAt: string }
