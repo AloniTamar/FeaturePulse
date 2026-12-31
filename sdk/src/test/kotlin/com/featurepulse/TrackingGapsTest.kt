@@ -371,4 +371,23 @@ class TrackingGapsTest {
         FeaturePulse.reset()
         assertTrue(useAButtonIn(debuggable = false).second.contains("copy"))
     }
+
+    private fun syncsAskedForByANewElement(debuggable: Boolean): Int {
+        app.applicationInfo.flags = if (debuggable) app.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
+            else app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        initSdk(countDebugEvents = false)
+        FeaturePulse.getDiscoveries().add(listOf(element("new")))
+        return WorkManager.getInstance(app).getWorkInfosForUniqueWork("fp_sync_now").get().size
+    }
+
+    @Test
+    fun `a debug build registers new elements right away, so the developer sees them in the portal`() {
+        assertEquals(1, syncsAskedForByANewElement(debuggable = true))
+    }
+
+    @Test
+    fun `a release build waits for the next sync, to save battery`() {
+        assertEquals(0, syncsAskedForByANewElement(debuggable = false))
+    }
 }

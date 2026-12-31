@@ -33,8 +33,9 @@ internal class SyncWorker(
             }
 
         /** Sends soon instead of waiting for the periodic run, still respecting the network settings. */
-        fun syncNow(context: Context, config: PulseConfig) {
+        fun syncNow(context: Context, config: PulseConfig, delaySeconds: Long = 0) {
             val request = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
                 .setConstraints(constraints(config))
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
