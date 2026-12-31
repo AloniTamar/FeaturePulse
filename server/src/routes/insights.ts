@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../db/client'
 import { jwtAuth, type AuthRequest } from '../middleware/auth'
 import { generateAndSaveInsights } from '../services/insights'
+import { logger } from '../lib/logger'
 
 export const insightsRouter = Router()
 
@@ -31,7 +32,8 @@ insightsRouter.get('/apps/:appId/insights', jwtAuth, async (req: AuthRequest, re
       bullets: stored.bullets as string[],
       generatedAt: stored.generatedAt.toISOString(),
     })
-  } catch (e) {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })

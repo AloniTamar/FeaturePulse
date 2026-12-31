@@ -12,5 +12,7 @@ Fixes go into the `main` branch and the next SDK release. Older versions are not
 
 - **The SDK's API key is not a secret.** Anyone can read it from an APK. It can only send events and list elements for one app, so someone could send false data with it, but not read anything. Replace it in the portal if that happens.
 - **Agent tokens (`fpa_...`) are secrets.** They can read one app's removal decisions and mark a removal as done. Only a hash is stored.
-- **`JWT_SECRET` protects every account.** Use a long random value and never the one from `.env.example`.
-- The server does not limit login attempts yet, and anyone who reaches the portal can register. Put it behind a proxy or inside your network if that matters to you.
+- **`JWT_SECRET` protects every account.** In production the server refuses to start with a short one or the one from `.env.example`.
+- After 10 wrong passwords an account's login is blocked for 15 minutes.
+- Anyone who reaches the portal can register. They see only their own apps. Put the portal inside your network if that matters to you.
+- Request logs hold the method, path and status. They never hold tokens, keys, device IDs or IP addresses.

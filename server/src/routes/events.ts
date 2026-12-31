@@ -4,6 +4,7 @@ import { apiKeyAuth, AuthRequest } from '../middleware/auth'
 import { appRateLimit, deviceRateLimit } from '../middleware/rateLimit'
 import { ingestBatch, upsertFeatures, BatchPayloadSchema } from '../services/ingestion'
 import { z } from 'zod'
+import { logger } from '../lib/logger'
 
 export const eventsRouter = Router()
 
@@ -29,7 +30,8 @@ eventsRouter.post('/batch', apiKeyAuth, async (req: AuthRequest, res) => {
   try {
     const ingested = await ingestBatch(req.appId!, result.data)
     res.json(ingested)
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -40,7 +42,8 @@ eventsRouter.post('/discover', apiKeyAuth, async (req: AuthRequest, res) => {
   try {
     const { registered } = await upsertFeatures(req.appId!, result.data.features, result.data.debug)
     res.json({ registered, errors: [] })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })

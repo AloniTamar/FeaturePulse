@@ -4,6 +4,7 @@ import { prisma } from '../db/client'
 import { jwtAuth, type AuthRequest } from '../middleware/auth'
 import { classifyAllFeatures, describeFeature } from '../services/classification'
 import { z } from 'zod'
+import { logger } from '../lib/logger'
 
 export const featuresRouter = Router()
 
@@ -29,7 +30,8 @@ featuresRouter.get('/:featureId', jwtAuth, async (req: AuthRequest, res) => {
         ? Math.floor((Date.now() - feature.lastInteraction.getTime()) / 86_400_000)
         : null,
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -46,7 +48,8 @@ featuresRouter.get('/:featureId/timeline', jwtAuth, async (req: AuthRequest, res
       orderBy: { date: 'asc' },
     })
     res.json(rows)
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -65,7 +68,8 @@ featuresRouter.patch('/:featureId/ignore', jwtAuth, async (req: AuthRequest, res
       data: { isIgnored: ignore },
     })
     res.json(feature)
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -97,7 +101,8 @@ featuresRouter.patch('/:featureId/decision', jwtAuth, async (req: AuthRequest, r
       },
     })
     res.json(describeFeature(feature, existing.app))
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -115,7 +120,8 @@ featuresRouter.patch('/:featureId/essential', jwtAuth, async (req: AuthRequest, 
     await classifyAllFeatures(existing.appId)
     const feature = await prisma.feature.findUniqueOrThrow({ where: { id: existing.id } })
     res.json(describeFeature(feature, existing.app))
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })

@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { prisma } from '../db/client'
 import { jwtAuth, type AuthRequest } from '../middleware/auth'
 import { describeFeature } from '../services/classification'
+import { logger } from '../lib/logger'
 
 export const candidatesRouter = Router()
 
@@ -32,7 +33,8 @@ candidatesRouter.get('/apps/:appId/candidates', jwtAuth, async (req: AuthRequest
         .sort((a, b) => CONFIDENCE_ORDER[a.confidence ?? 'low'] - CONFIDENCE_ORDER[b.confidence ?? 'low']),
       decided: features.filter(isDecided),
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
@@ -70,7 +72,8 @@ candidatesRouter.get('/apps/:appId/transitions', jwtAuth, async (req: AuthReques
       data,
       pagination: { page: pageNum, limit: limitNum, total },
     })
-  } catch {
+  } catch (err) {
+    logger.error({ err }, 'Request failed')
     res.status(503).json({ error: 'Service unavailable' })
   }
 })
