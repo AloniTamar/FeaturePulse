@@ -1,7 +1,7 @@
 import { useState, useEffect, Fragment } from 'react'
 import StateBadge from '../components/StateBadge'
 import { REASONS, type Reason } from '../reasons'
-import { isLoggedIn, clearToken } from '../api/client'
+import { BASE, isLoggedIn, clearToken } from '../api/client'
 
 const SECTIONS = [
   { id: 'overview',        label: 'Overview'        },
@@ -536,7 +536,7 @@ export default function LandingDocs() {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+        mavenLocal() // until the next SDK release, see the README
     }
 }`}</Pre>
                 </div>
@@ -545,7 +545,7 @@ export default function LandingDocs() {
                   <p className="text-slate-700 font-semibold mb-2" style={{ fontSize: 13 }}>2. Add the dependency</p>
                   <p className="text-slate-500 mb-2" style={{ fontSize: 12 }}>In <code className="bg-slate-100 px-1 rounded font-mono text-xs">app/build.gradle.kts</code></p>
                   <Pre>{`dependencies {
-    implementation("com.github.AloniTamar:FeaturePulse:sdk-v1.0.0")
+    implementation("com.github.AloniTamar:featurepulse-sdk:1.0.0")
 }`}</Pre>
                 </div>
 
@@ -564,6 +564,11 @@ export default function LandingDocs() {
     <meta-data
         android:name="com.featurepulse.sdk.APP_ID"
         android:value="your_app_uuid_here" />
+
+    <!-- The address of your FeaturePulse server -->
+    <meta-data
+        android:name="com.featurepulse.sdk.SERVER_URL"
+        android:value="https://featurepulse.example.com" />
 
 </application>`}</Pre>
                 </div>
@@ -588,6 +593,7 @@ export default function LandingDocs() {
             PulseConfig.Builder()
                 .setApiKey(BuildConfig.FP_API_KEY)
                 .setAppId("your_app_uuid_here")
+                .setServerUrl("https://featurepulse.example.com")
                 .build()
         )
     }
@@ -666,7 +672,7 @@ export default function LandingDocs() {
 
             <Section id="api-reference" title="API Reference">
               <p className="text-slate-500 mb-2" style={{ fontSize: 13 }}>
-                Base URL: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">https://featurepulse-production-d81d.up.railway.app/api/v1</code>
+                Base URL: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">{BASE}/api/v1</code>
               </p>
               <p className="text-slate-500 mb-5" style={{ fontSize: 13 }}>
                 JWT auth: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">Authorization: Bearer &lt;token&gt;</code>

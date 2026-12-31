@@ -2,13 +2,15 @@
 
 Last updated: 2026-12-31
 
+This policy covers servers run by the FeaturePulse project. FeaturePulse can also be self-hosted: the data then goes only to that server, and whoever runs it is responsible for it.
+
 ## What data we collect
 
 The FeaturePulse SDK collects the following data from end-users of apps that integrate it:
 
 | Data | Description |
 |------|-------------|
-| UI interaction events | Element type, screen name, event type (tap/impression), timestamp |
+| UI interaction events | Element type, the name developers gave the element, its position in the layout, screen name, event type (tap/impression), timestamp. Never the text on screen |
 | Session ID | Random UUID generated per app session — not linked to any user account |
 | Device ID | Random UUID generated on first SDK init — not a hardware identifier |
 
@@ -35,7 +37,8 @@ Interaction events are used solely to count how many people see and use each fea
 
 ## Your rights
 
-- **Right to erasure:** Delete your account via the portal (Settings → Delete Account). This permanently deletes all apps, features, events, and aggregates.
+- **End users of an app:** The app can offer an opt-out that calls `FeaturePulse.disable()`. It stops collection on that device and deletes data not sent yet. Data already sent is not linked to a person, so it cannot be looked up on request; it is deleted on the schedule above.
+- **Right to erasure (portal accounts):** Delete your account via the portal (Settings → Delete Account). This permanently deletes all apps, features, events, and aggregates.
 - **Data portability:** Export your feature data as CSV from the portal Features page.
 - **Contact:** tamaraloni11@gmail.com
 

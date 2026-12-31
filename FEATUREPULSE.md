@@ -1,5 +1,7 @@
 # FeaturePulse — Dead Feature Detector SDK
 
+> **Historical document.** This is the original design from the seminar project. Much of it no longer matches the code, including the states, the endpoints and the pricing section. See the [README](README.md) for how FeaturePulse works today.
+
 > Automatically detect unused UI elements in Android apps. Zero instrumentation. One line of code.
 
 ---
