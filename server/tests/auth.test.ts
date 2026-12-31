@@ -41,10 +41,10 @@ describe('POST /auth/login', () => {
     })
     userId = user.id
     await prisma.app.create({
-      data: { name: 'App One', packageName: 'com.one', apiKey: 'fp_one', apiKeyHash: 'fp_one', userId },
+      data: { name: 'App One', packageName: 'com.one', apiKey: 'fp_one', apiKeyHash: 'fp_one', userId, createdAt: new Date('2026-01-01') },
     })
     await prisma.app.create({
-      data: { name: 'App Two', packageName: 'com.two', apiKey: 'fp_two', apiKeyHash: 'fp_two', userId },
+      data: { name: 'App Two', packageName: 'com.two', apiKey: 'fp_two', apiKeyHash: 'fp_two', userId, createdAt: new Date('2026-01-02') },
     })
   })
 

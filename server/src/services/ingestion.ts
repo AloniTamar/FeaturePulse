@@ -114,6 +114,7 @@ export interface FeatureInput {
   resourceName: string | null
   screenName: string
   hierarchyPath: string | null
+  stableId?: boolean
 }
 
 export async function upsertFeatures(appId: string, features: FeatureInput[]): Promise<{ registered: number }> {
@@ -126,6 +127,7 @@ export async function upsertFeatures(appId: string, features: FeatureInput[]): P
       resourceName: f.resourceName,
       screenName: f.screenName,
       hierarchyPath: f.hierarchyPath,
+      stableId: f.stableId,
       state: 'THRIVING',
     })),
     skipDuplicates: true,

@@ -53,6 +53,7 @@ model Feature {
   lastInteraction  DateTime?
   state            String    @default("THRIVING")
   isIgnored        Boolean   @default(false)
+  stableId         Boolean   @default(true)
   metadata         Json      @default("{}")
   dailyAggregates  DailyAggregate[]
   weeklyAggregates WeeklyAggregate[]
@@ -82,6 +83,7 @@ model DailyAggregate {
   date            DateTime @db.Date
   impressions     Int      @default(0)
   interactions    Int      @default(0)
+  uniqueViewers   Int      @default(0)
   uniqueUsers     Int      @default(0)
   interactionRate Float    @default(0.0)
   feature         Feature  @relation(fields: [featureId], references: [id], onDelete: Cascade)
@@ -122,6 +124,7 @@ model WeeklyAggregate {
   avgInteractionRate Float    @default(0.0)
   totalInteractions  Int      @default(0)
   totalImpressions   Int      @default(0)
+  uniqueViewers      Int      @default(0)
   uniqueUsers        Int      @default(0)
   feature            Feature  @relation(fields: [featureId], references: [id], onDelete: Cascade)
 

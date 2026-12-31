@@ -31,10 +31,10 @@ function discover(apiKey: string, featureId: string) {
   })
 }
 
-function send(target: { id: string; apiKey: string }, featureId: string, types: string[], timestamp = Date.now() - DAY) {
+function send(target: { id: string; apiKey: string }, featureId: string, types: string[], timestamp = Date.now() - DAY, deviceId = 'd') {
   return request(app).post('/api/v1/events/batch').set('x-api-key', target.apiKey).send({
     appId: target.id, deviceId: 'sdk', sdkVersion: '1.0.0',
-    events: types.map(eventType => ({ eventId: randomUUID(), featureId, eventType, timestamp, sessionId: 's', deviceId: 'd' })),
+    events: types.map(eventType => ({ eventId: randomUUID(), featureId, eventType, timestamp, sessionId: 's', deviceId })),
   })
 }
 
@@ -97,4 +97,71 @@ test('one failing app is reported and does not stop the others', async () => {
 
   expect(await runNightlyAggregation([bad.id, good.id])).toEqual([bad.id])
   expect(await prisma.dailyAggregate.count({ where: { appId: good.id } })).toBe(1)
+})
+
+test('an event that arrives 3 days late is counted on the day it happened', async () => {
+  const a = await createApp('late')
+  await discover(a.apiKey, 'checkout')
+  const happened = new Date(Date.now() - 3 * DAY)
+  await send(a, 'checkout', ['TAP'], happened.getTime())
+
+  await runNightlyAggregation([a.id])
+
+  const rows = await prisma.dailyAggregate.findMany({ where: { appId: a.id } })
+  expect(rows.map(r => [r.date.toISOString().slice(0, 10), r.interactions])).toEqual([[happened.toISOString().slice(0, 10), 1]])
+})
+
+test('running the nightly job again after raw events expired keeps the daily numbers', async () => {
+  const a = await createApp('expired')
+  await prisma.app.update({ where: { id: a.id }, data: { eventRetentionDays: 2 } })
+  await discover(a.apiKey, 'checkout')
+  await send(a, 'checkout', ['TAP', 'TAP'], Date.now() - 2 * DAY)
+  await runNightlyAggregation([a.id])
+  await runNightlyAggregation([a.id])
+
+  const [row] = await prisma.dailyAggregate.findMany({ where: { appId: a.id } })
+  expect(row.interactions).toBe(2)
+})
+
+test('people who saw a feature and people who used it are counted separately', async () => {
+  const a = await createApp('people')
+  await discover(a.apiKey, 'checkout')
+  const yesterday = Date.now() - DAY
+  for (const device of ['1', '2', '3']) await send(a, 'checkout', ['IMPRESSION'], yesterday, device)
+  await send(a, 'checkout', ['TAP'], yesterday, '1')
+  // Tapped before the one-second impression threshold: they still saw it
+  await send(a, 'checkout', ['TAP'], yesterday, '4')
+
+  await runNightlyAggregation([a.id])
+
+  const day = await prisma.dailyAggregate.findFirstOrThrow({ where: { appId: a.id } })
+  expect({ viewers: day.uniqueViewers, users: day.uniqueUsers }).toEqual({ viewers: 4, users: 2 })
+  const week = await prisma.weeklyAggregate.findFirstOrThrow({ where: { featureId: day.featureId } })
+  expect({ viewers: week.uniqueViewers, users: week.uniqueUsers }).toEqual({ viewers: 4, users: 2 })
+})
+
+test('a feature without a reliable id is stored as unstable, and older SDKs default to stable', async () => {
+  const a = await createApp('identity')
+  const base = { elementType: 'Button', resourceName: null, screenName: 'Cart', hierarchyPath: 'Button[0]' }
+  await request(app).post('/api/v1/events/discover').set('x-api-key', a.apiKey)
+    .send({ features: [{ ...base, featureId: 'x', stableId: false }] })
+  await discover(a.apiKey, 'checkout')
+
+  const stored = await prisma.feature.findMany({ where: { appId: a.id }, orderBy: { resourceName: 'asc' } })
+  expect(stored.map(f => [f.resourceName, f.stableId])).toEqual([['btn_checkout', true], [null, false]])
+})
+
+test('sorting by newest interaction puts features that were never used last', async () => {
+  const email = 'sort@test.com'
+  await request(app).post('/api/v1/auth/register').send({ email, password: 'Password1!' })
+  const { token } = (await request(app).post('/api/v1/auth/login').send({ email, password: 'Password1!' })).body
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } })
+  const a = await prisma.app.create({ data: { name: 's', packageName: 's', apiKey: 'fp_sort', apiKeyHash: 'x', userId: user.id } })
+  const base = { appId: a.id, elementType: 'Button', screenName: 'Cart' }
+  await prisma.feature.createMany({ data: [
+    { ...base, id: 'never', lastInteraction: null }, { ...base, id: 'used', lastInteraction: new Date() },
+  ] })
+
+  const res = await request(app).get(`/api/v1/apps/${a.id}/features?sort=lastInteraction_desc`).set('Authorization', `Bearer ${token}`)
+  expect(res.body.data.map((f: { id: string }) => f.id)).toEqual(['used', 'never'])
 })

@@ -20,7 +20,7 @@ export default function FeatureTable({ features, onIgnore }: Props) {
           <div className="font-mono text-slate-800 font-medium" style={{ fontSize: 11.5 }}>
             {f.resourceName ?? f.elementType}
           </div>
-          <div className="text-slate-400 mt-0.5" style={{ fontSize: 11 }}>{f.screenName}</div>
+          <div className="text-slate-400 mt-0.5" style={{ fontSize: 11 }}>{f.screenName}{!f.stableId && ' · unstable ID'}</div>
         </div>
       ),
     },

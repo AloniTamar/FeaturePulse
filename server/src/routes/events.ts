@@ -1,11 +1,13 @@
 // server/src/routes/events.ts
 import { Router } from 'express'
 import { apiKeyAuth, AuthRequest } from '../middleware/auth'
-import { apiKeyRateLimit } from '../middleware/rateLimit'
+import { appRateLimit, deviceRateLimit } from '../middleware/rateLimit'
 import { ingestBatch, upsertFeatures, BatchPayloadSchema } from '../services/ingestion'
 import { z } from 'zod'
 
 export const eventsRouter = Router()
+
+eventsRouter.use(appRateLimit(), deviceRateLimit)
 
 const DiscoverSchema = z.object({
   features: z.array(z.object({
@@ -14,10 +16,11 @@ const DiscoverSchema = z.object({
     resourceName:  z.string().nullable(),
     screenName:    z.string(),
     hierarchyPath: z.string().nullable(),
+    stableId:      z.boolean().optional(),
   })),
 })
 
-eventsRouter.post('/batch', apiKeyRateLimit, apiKeyAuth, async (req: AuthRequest, res) => {
+eventsRouter.post('/batch', apiKeyAuth, async (req: AuthRequest, res) => {
   const result = BatchPayloadSchema.safeParse(req.body)
   if (!result.success) return res.status(400).json({ error: result.error.flatten() })
 
@@ -29,7 +32,7 @@ eventsRouter.post('/batch', apiKeyRateLimit, apiKeyAuth, async (req: AuthRequest
   }
 })
 
-eventsRouter.post('/discover', apiKeyRateLimit, apiKeyAuth, async (req: AuthRequest, res) => {
+eventsRouter.post('/discover', apiKeyAuth, async (req: AuthRequest, res) => {
   const result = DiscoverSchema.safeParse(req.body)
   if (!result.success) return res.status(400).json({ error: result.error.flatten() })
   try {

@@ -121,11 +121,12 @@ export interface Feature {
   screenName: string; state: 'THRIVING' | 'DECLINING' | 'DORMANT' | 'DEAD'
   lastInteraction: string | null; firstSeen: string; isIgnored: boolean
   daysSinceLastUse: number | null
+  stableId: boolean
 }
 
 export interface TimelineRow {
   featureId: string; date: string; impressions: number
-  interactions: number; uniqueUsers: number; interactionRate: number
+  interactions: number; uniqueViewers: number; uniqueUsers: number; interactionRate: number
 }
 
 export interface Pagination { page: number; limit: number; total: number }
