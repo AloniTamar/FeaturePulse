@@ -40,6 +40,14 @@ publishing {
             artifactId = "featurepulse-sdk-compose"
             version = "1.0.0"
             afterEvaluate { from(components["release"]) }
+            pom {
+                licenses {
+                    license {
+                        name.set("Apache License 2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                    }
+                }
+            }
         }
     }
 }
