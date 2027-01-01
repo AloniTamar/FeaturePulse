@@ -279,9 +279,9 @@ const ENDPOINTS: Endpoint[] = [
     },
   },
   {
-    method: 'POST', path: '/cron/nightly', auth: 'Bearer CRON_SECRET', desc: 'External nightly trigger — called by GitHub Actions, not the portal',
+    method: 'POST', path: '/cron/nightly', auth: 'Bearer CRON_SECRET', desc: 'External nightly trigger — for an outside scheduler, not the portal',
     details: {
-      description: 'Invoked by .github/workflows/nightly-cron.yml every night at 02:00 UTC. Runs the same runNightlyAggregation() as /cron/trigger — the two entry points are independent of each other, so triggering one does not show up in the other\'s logs.',
+      description: 'For an outside scheduler, once a night. Not needed when the server runs the check itself (RUN_NIGHTLY_CHECK=true). Runs the same runNightlyAggregation() as /cron/trigger — the two entry points are independent of each other, so triggering one does not show up in the other\'s logs.',
       response: `{ "ok": true, "message": "Aggregation complete" }`,
       errors: '401 missing/invalid Bearer CRON_SECRET',
     },
@@ -657,7 +657,7 @@ export default function LandingDocs() {
                   <div>
                     <p className="text-slate-900 font-semibold mb-1" style={{ fontSize: 13 }}>Schedule</p>
                     <p className="text-slate-500" style={{ fontSize: 13 }}>
-                      Features are checked nightly at <strong>02:00 UTC</strong> via GitHub Actions. To check right away, press "Check now".
+                      Features are checked nightly at <strong>02:00 UTC</strong>. To check right away, press "Check now".
                     </p>
                   </div>
                   <div>

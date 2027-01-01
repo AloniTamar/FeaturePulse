@@ -11,6 +11,11 @@ internal object PulseLog {
         if (debugEnabled) print(message())
     }
 
+    /** For setup mistakes, so it is logged without debug mode. */
+    fun e(message: String) {
+        Log.e(TAG, message)
+    }
+
     fun print(message: String) {
         Log.d(TAG, message)
     }

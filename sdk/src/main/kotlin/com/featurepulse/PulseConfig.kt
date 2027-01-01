@@ -18,9 +18,7 @@ data class PulseConfig internal constructor(
     class Builder {
         private var apiKey: String = ""
         private var appId: String = ""
-        // Defaults to the shared hosted backend used by this project. Self-hosted
-        // deployments must override this via setServerUrl(...).
-        private var serverUrl: String = "https://featurepulse-production-d81d.up.railway.app"
+        private var serverUrl: String = ""
         private var batchSize: Int = 500
         private var syncIntervalMs: Long = 30 * 60 * 1000L
         private var syncOnWifiOnly: Boolean = false
@@ -49,7 +47,7 @@ data class PulseConfig internal constructor(
             require(apiKey.isNotBlank()) { "PulseConfig: apiKey must not be blank" }
             require(appId.isNotBlank()) { "PulseConfig: appId must not be blank" }
             require(batchSize in 1..1000) { "PulseConfig: batchSize must be 1–1000" }
-            require(serverUrl.isNotBlank()) { "PulseConfig: serverUrl must not be blank" }
+            require(serverUrl.isNotBlank()) { "PulseConfig: serverUrl must not be blank. Set it with setServerUrl()" }
             require(syncIntervalMs > 0) { "PulseConfig: syncIntervalMs must be positive" }
             require(minImpressionDurationMs >= 0) { "PulseConfig: minImpressionDurationMs must be non-negative" }
             return PulseConfig(

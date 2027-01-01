@@ -62,13 +62,6 @@ object FeaturePulse {
     private const val OPTED_OUT = "opted_out"
 
     @JvmStatic
-    fun init(application: Application) =
-        init(application, PulseConfig.Builder()
-            .setApiKey("REPLACE_ME")
-            .setAppId(application.packageName)
-            .build())
-
-    @JvmStatic
     @Synchronized
     fun init(application: Application, config: PulseConfig) {
         if (initialized) return
