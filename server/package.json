@@ -1,6 +1,7 @@
 {
   "name": "featurepulse-server",
   "version": "1.0.0",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",

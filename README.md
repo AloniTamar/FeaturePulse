@@ -482,4 +482,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a change. Report security
 
 ---
 
-*University seminar project — Cellular Seminar, Year C Semester B*
+## License
+
+Copyright (C) 2026 Tamar Aloni
+
+- **Android SDK and demo app** (`sdk/`, `sdk-compose/`, `demo-app/`): [Apache License 2.0](sdk/LICENSE). You can use the SDK in any app, including closed source ones.
+- **Everything else**, including the server and the portal: [GNU AGPL v3](LICENSE). You can run it yourself for free. If you change it and let others use it over a network, you have to offer them your changed source code.
